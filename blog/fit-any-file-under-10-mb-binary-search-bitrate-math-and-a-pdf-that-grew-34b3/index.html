@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; media-src 'self' https:; frame-src https:; connect-src 'self';">
+<title>Fit any file under 10 MB: binary search, bitrate math and a PDF that grew — FreeRave</title>
+<meta name="description" content="&quot;File too large.&quot; Discord's free limit is 10 MB, WhatsApp's is 16 MB, most e-mail stops at 25 MB....">
+<link rel="canonical" href="https://dev.to/freerave/fit-any-file-under-10-mb-binary-search-bitrate-math-and-a-pdf-that-grew-34b3">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://dev.to/freerave/fit-any-file-under-10-mb-binary-search-bitrate-math-and-a-pdf-that-grew-34b3">
+<meta property="og:title" content="Fit any file under 10 MB: binary search, bitrate math and a PDF that grew — FreeRave">
+<meta property="og:description" content="&quot;File too large.&quot; Discord's free limit is 10 MB, WhatsApp's is 16 MB, most e-mail stops at 25 MB....">
+<meta property="og:image" content="https://media2.dev.to/dynamic/image/width=1200,height=627,fit=cover,gravity=auto,format=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fvn55nhbmoufnngd31dhr.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#00e5ff">
+<link rel="icon" type="image/svg+xml" href="/assets/icon.svg">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/blog/blog.css">
+</head>
+<body>
+<nav class="blog-nav">
+  <a href="/" class="blog-brand"><span>Free</span>Rave</a>
+  <a href="/blog/">// blog</a>
+</nav>
+<main class="post">
+  <img class="post-cover" src="https://media2.dev.to/dynamic/image/width=1000,height=420,fit=cover,gravity=auto,format=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fvn55nhbmoufnngd31dhr.png" alt="">
+  <h1 class="post-title">Fit any file under 10 MB: binary search, bitrate math and a PDF that grew</h1>
+  <div class="post-meta">
+    <time datetime="2026-11-29T11:57:45Z">29 November 2026</time> · 7 min read
+    <div class="post-tags"><span class="post-tag">#python</span><span class="post-tag">#linux</span><span class="post-tag">#ffmpeg</span><span class="post-tag">#opensource</span></div>
+  </div>
+  <article class="post-body">
+<p>"File too large." Discord's free limit is 10 MB, WhatsApp's is 16 MB, most e-mail stops at 25 MB. Everyone has re-exported a video three times, guessing at a bitrate, to get under one of those numbers.</p>
+
+<p>DotMorph 2.2 has three new tools in the wheel: <strong>≤ 10 MB</strong>, <strong>≤ 16 MB</strong> and <strong>≤ 25 MB</strong>, plus <code>--fit 8M</code> on the command line for any other limit. They work on photos, PDFs, videos and MP3 / M4A / OGG / Opus audio. This post is about how each one finds the best quality that still fits, because "make it small" is easy and "make it <em>just</em> small enough" is not.</p>
+
+<p><a href="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fcg7p8vujimah5sctoxbl.png" class="article-body-image-wrapper"><img src="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fcg7p8vujimah5sctoxbl.png" alt="The Tools fan of the wheel: ≤ 10 MB, ≤ 16 MB and ≤ 25 MB next to Compress, Copy text and OCR" loading="lazy" width="620" height="620"></a></p>
+
+<h2>
+  <a name="three-rules" href="#three-rules">
+  </a>
+  Three rules
+</h2>
+
+<p>Before any math, the tools follow three rules that matter more than the algorithms:</p>
+
+<ol>
+<li>
+<strong>The result is at or under the limit.</strong> Not "about". Every path checks the real file size on disk before handing it back.</li>
+<li>
+<strong>A file that already fits comes back untouched.</strong> No re-encode, no quality loss: it's copied as it is (<code>photo-10mb.jpg</code> is byte for byte the original).</li>
+<li>
+<strong>If it can't be done without ruining the file, say so.</strong> An hour of 4K video doesn't fit in 10 MB. Writing a 10 MB smear and calling it success would be worse than an error that explains why.</li>
+</ol>
+
+<h2>
+  <a name="photos-binary-search-on-quality" href="#photos-binary-search-on-quality">
+  </a>
+  Photos: binary search on quality
+</h2>
+
+<p>For JPEG, WebP and AVIF, file size grows with the quality setting. I measured it on a 12-megapixel test image (generated noise and gradients, which compress like a photo; flat screenshots would make the numbers look too good):</p>
+
+<p><a href="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fh1fux0tlp8lu8mfk9uf8.png" class="article-body-image-wrapper"><img src="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fh1fux0tlp8lu8mfk9uf8.png" alt="JPEG size against quality, with the six steps the binary search took to land just under 2 MB" loading="lazy" width="800" height="436"></a></p>
+
+<p>The curve only goes up. That's all a binary search needs: try the middle quality, keep the upper half if it fits, the lower half if it doesn't.<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight python"><code><span class="n">lo</span><span class="p">,</span> <span class="n">hi</span><span class="p">,</span> <span class="n">best</span> <span class="o">=</span> <span class="mi">35</span><span class="p">,</span> <span class="mi">95</span><span class="p">,</span> <span class="kc">None</span>
+<span class="k">while</span> <span class="n">lo</span> <span class="o">&lt;=</span> <span class="n">hi</span><span class="p">:</span>
+    <span class="n">q</span> <span class="o">=</span> <span class="p">(</span><span class="n">lo</span> <span class="o">+</span> <span class="n">hi</span><span class="p">)</span> <span class="o">//</span> <span class="mi">2</span>
+    <span class="nf">save_image</span><span class="p">(</span><span class="n">frame</span><span class="p">,</span> <span class="n">dest</span><span class="p">,</span> <span class="n">target</span><span class="p">,</span> <span class="nf">replace</span><span class="p">(</span><span class="n">opts</span><span class="p">,</span> <span class="n">quality</span><span class="o">=</span><span class="n">q</span><span class="p">)</span><span class="p">,</span> <span class="n">exif</span><span class="o">=</span><span class="n">exif</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">dest</span><span class="p">.</span><span class="nf">stat</span><span class="p">(</span><span class="p">)</span><span class="p">.</span><span class="n">st_size</span> <span class="o">&lt;=</span> <span class="n">limit</span><span class="p">:</span>
+        <span class="n">best</span><span class="p">,</span> <span class="n">lo</span> <span class="o">=</span> <span class="n">q</span><span class="p">,</span> <span class="n">q</span> <span class="o">+</span> <span class="mi">1</span>      <span class="c1"># fits: try better</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">hi</span> <span class="o">=</span> <span class="n">q</span> <span class="o">-</span> <span class="mi">1</span>               <span class="c1"># too big: go lower</span>
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<p>With a 2 MB limit it went 65 → 80 → 88 → 92 (too big) → 90 → 91 and stopped at quality 91, 1.997 MB. Six encodes instead of trying all 61 qualities, 2.7 seconds for a 12 MP image.</p>
+
+<p>If even quality 35 is too big, quality isn't the problem: there are too many pixels. Then the image is scaled to 80% and the search runs again, up to 12 times:<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight python"><code><span class="k">for</span> <span class="n">step</span> <span class="k">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">12</span><span class="p">)</span><span class="p">:</span>
+    <span class="n">frame</span> <span class="o">=</span> <span class="n">im</span> <span class="k">if</span> <span class="n">scale</span> <span class="o">==</span> <span class="mf">1.0</span> <span class="k">else</span> <span class="n">im</span><span class="p">.</span><span class="nf">resize</span><span class="p">(</span>
+        <span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">im</span><span class="p">.</span><span class="n">width</span> <span class="o">*</span> <span class="n">scale</span><span class="p">)</span><span class="p">,</span> <span class="nb">round</span><span class="p">(</span><span class="n">im</span><span class="p">.</span><span class="n">height</span> <span class="o">*</span> <span class="n">scale</span><span class="p">)</span><span class="p">)</span><span class="p">,</span> <span class="nc">Image</span><span class="p">.</span><span class="no">LANCZOS</span><span class="p">)</span>
+    <span class="p">.</span><span class="p">.</span><span class="p">.</span>                           <span class="c1"># the binary search above</span>
+    <span class="n">scale</span> <span class="o">*=</span> <span class="mf">0.8</span>
+<span class="k">raise</span> <span class="nf">too_big</span><span class="p">(</span><span class="n">limit</span><span class="p">,</span> <span class="s2">"image"</span><span class="p">)</span>     <span class="c1"># "can't get this image under 0.2 MB without ruining it"</span>
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<p>PNG has no quality knob, so its ladder is different: save it losslessly, and if that's too big, reduce it to a 256-colour palette (which is often a fraction of the size for screenshots), and only then give up pixels.</p>
+
+<h2>
+  <a name="video-the-budget-comes-from-the-length" href="#video-the-budget-comes-from-the-length">
+  </a>
+  Video: the budget comes from the length
+</h2>
+
+<p>A video's size is (almost) bitrate × duration. So you don't search for a video's size, you calculate it:<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight python"><code><span class="n">budget</span> <span class="o">=</span> <span class="n">limit</span> <span class="o">*</span> <span class="mi">8</span> <span class="o">/</span> <span class="mi">1000</span> <span class="o">/</span> <span class="n">total</span> <span class="o">*</span> <span class="mf">0.96</span>   <span class="c1"># kbit/s for everything, minus ~4% container</span>
+<span class="n">audio</span> <span class="o">=</span> <span class="mi">96</span> <span class="k">if</span> <span class="n">budget</span> <span class="o">&gt;</span> <span class="mi">600</span> <span class="k">else</span> <span class="mi">64</span> <span class="k">if</span> <span class="n">budget</span> <span class="o">&gt;</span> <span class="mi">250</span> <span class="k">else</span> <span class="mi">32</span>
+<span class="n">video</span> <span class="o">=</span> <span class="n">budget</span> <span class="o">-</span> <span class="n">audio</span>
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<p>For 10 MB and a 60-second clip, that's 1,280 kbit/s in all: 96 for the sound, the rest for the picture. If the video budget drops below 60 kbit/s, there's nothing watchable left, and DotMorph says so with the numbers, for example <em>"45 min of video is too long to fit in 10 MB"</em>.</p>
+
+<p>Resolution follows the budget, because 1080p at 500 kbit/s looks worse than 480p at 500 kbit/s:<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight python"><code><span class="n">height</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">video</span> <span class="o">&gt;</span> <span class="mi">1800</span> <span class="k">else</span> <span class="mi">720</span> <span class="k">if</span> <span class="n">video</span> <span class="o">&gt;</span> <span class="mi">700</span> <span class="k">else</span> <span class="mi">480</span> <span class="k">if</span> <span class="n">video</span> <span class="o">&gt;</span> <span class="mi">300</span> <span class="k">else</span> <span class="mi">360</span>
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<h3>
+  <a name="why-two-passes" href="#why-two-passes">
+  </a>
+  Why two passes
+</h3>
+
+<p>Normal encodes use a constant quality (CRF), which is the right choice for quality and the wrong one here: the size is whatever the content needs. Single-pass average bitrate is closer, but x264 has to guess how to spend bits before it has seen the rest of the video, and it overshoots. <strong>Two-pass</strong> fixes that: pass 1 only analyses the video and writes a log; pass 2 uses it to put the bits where they matter and land on the target.<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight python"><code><span class="n">rate</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"-b:v"</span><span class="p">,</span> <span class="n">f</span><span class="s2">"{int(video_kbps)}k"</span><span class="p">,</span> <span class="s2">"-maxrate"</span><span class="p">,</span> <span class="n">f</span><span class="s2">"{int(video_kbps * 1.5)}k"</span><span class="p">,</span>
+        <span class="s2">"-bufsize"</span><span class="p">,</span> <span class="n">f</span><span class="s2">"{int(video_kbps * 2)}k"</span><span class="p">]</span>
+<span class="c1"># pass 1: analyse only, no audio, output thrown away</span>
+<span class="nb">self</span><span class="p">.</span><span class="nf">_ffmpeg</span><span class="p">(</span><span class="n">src</span><span class="p">,</span> <span class="p">[</span><span class="s2">"-map"</span><span class="p">,</span> <span class="s2">"0:V:0"</span><span class="p">,</span> <span class="o">*</span><span class="n">vf</span><span class="p">,</span> <span class="o">*</span><span class="n">codec</span><span class="p">,</span> <span class="o">*</span><span class="n">rate</span><span class="p">,</span> <span class="s2">"-pass"</span><span class="p">,</span> <span class="s2">"1"</span><span class="p">,</span>
+                   <span class="s2">"-passlogfile"</span><span class="p">,</span> <span class="n">log</span><span class="p">,</span> <span class="s2">"-an"</span><span class="p">,</span> <span class="s2">"-f"</span><span class="p">,</span> <span class="s2">"null"</span><span class="p">]</span><span class="p">,</span> <span class="nc">Path</span><span class="p">(</span><span class="n">os</span><span class="p">.</span><span class="n">devnull</span><span class="p">)</span><span class="p">,</span> <span class="p">.</span><span class="p">.</span><span class="p">.</span><span class="p">)</span>
+<span class="c1"># pass 2: the real file</span>
+<span class="nb">self</span><span class="p">.</span><span class="nf">_ffmpeg</span><span class="p">(</span><span class="n">src</span><span class="p">,</span> <span class="p">[</span><span class="o">*</span><span class="n">maps</span><span class="p">,</span> <span class="o">*</span><span class="n">vf</span><span class="p">,</span> <span class="o">*</span><span class="n">codec</span><span class="p">,</span> <span class="o">*</span><span class="n">rate</span><span class="p">,</span> <span class="s2">"-pass"</span><span class="p">,</span> <span class="s2">"2"</span><span class="p">,</span> <span class="s2">"-passlogfile"</span><span class="p">,</span> <span class="n">log</span><span class="p">,</span>
+                   <span class="s2">"-c:a"</span><span class="p">,</span> <span class="s2">"aac"</span><span class="p">,</span> <span class="s2">"-b:a"</span><span class="p">,</span> <span class="n">f</span><span class="s2">"{audio_kbps}k"</span><span class="p">,</span> <span class="p">.</span><span class="p">.</span><span class="p">.</span><span class="p">]</span><span class="p">,</span> <span class="n">tmp</span><span class="p">,</span> <span class="p">.</span><span class="p">.</span><span class="p">.</span><span class="p">)</span>
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<p>Even then the result can come out a few percent over. So the loop checks the real size and, if needed, retries at <code>0.92 × limit / size</code> of the bitrate, up to four times.</p>
+
+<p>The real numbers from the test run: a <strong>60-second 1080p clip of 61.1 MB</strong> became <strong>9.65 MB</strong>, 720p, H.264 at 1.18 Mbit/s plus 96 kbit/s AAC, in 32 seconds of encoding. Both passes report into the same progress arc: pass 1 fills the first 45%, pass 2 the rest.</p>
+
+<p>That last detail was a bug in the first version. When a retry was needed, the second attempt reported progress from 0% again, so the arc filled up, dropped back to nothing and filled again. Now each retry only fills part of what's left of the bar, and a test asserts the progress values never go down.</p>
+
+<p>Audio is the same idea with one number: the bitrate the length allows, capped at 320 kbit/s, retried if the encoder overshoots.</p>
+
+<h2>
+  <a name="pdfs-the-preset-that-made-the-file-bigger" href="#pdfs-the-preset-that-made-the-file-bigger">
+  </a>
+  PDFs: the preset that made the file bigger
+</h2>
+
+<p>PDFs were where I learned the most, mostly about Ghostscript. The obvious approach is its <code>-dPDFSETTINGS</code> presets: <code>/printer</code>, <code>/ebook</code> and <code>/screen</code>, from heavy to light. I tried <code>/screen</code> on a scanned PDF and the output was <strong>bigger</strong> than the input.</p>
+
+<p><a href="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Ffojtg3zitivph6c1vq6o.png" class="article-body-image-wrapper"><img src="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Ffojtg3zitivph6c1vq6o.png" alt="The Ghostscript ladder on a scanned PDF: the presets alone produce a file larger than the original; re-encoding the images at set resolutions and JPEG factors makes it smaller step by step" loading="lazy" width="799" height="485"></a></p>
+
+<p>The reason: scanners already store pages as JPEG. Ghostscript's presets downsample images above a threshold resolution, but by default they <strong>pass JPEG images through</strong> untouched, and then rewrite everything around them. On a scan that's almost all JPEG, you get the same images plus a slightly heavier wrapper.</p>
+
+<p>So after the gentle presets, the ladder takes control of the images itself: turn off JPEG pass-through, force DCT (JPEG) encoding, set the resolution, and set the JPEG quality through <code>QFactor</code>, which isn't a command-line option at all. It has to be injected as PostScript before the input file:<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight python"><code><span class="k">for</span> <span class="n">kind</span> <span class="k">in</span> <span class="p">(</span><span class="s2">"Color"</span><span class="p">,</span> <span class="s2">"Gray"</span><span class="p">)</span><span class="p">:</span>
+    <span class="n">args</span> <span class="o">+=</span> <span class="p">[</span><span class="n">f</span><span class="s2">"-dDownsample{kind}Images=true"</span><span class="p">,</span> <span class="n">f</span><span class="s2">"-d{kind}ImageDownsampleType=/Bicubic"</span><span class="p">,</span>
+             <span class="n">f</span><span class="s2">"-d{kind}ImageResolution={dpi}"</span><span class="p">,</span> <span class="n">f</span><span class="s2">"-dAutoFilter{kind}Images=false"</span><span class="p">,</span>
+             <span class="n">f</span><span class="s2">"-d{kind}ImageFilter=/DCTEncode"</span><span class="p">]</span>
+<span class="n">args</span><span class="p">.</span><span class="nf">append</span><span class="p">(</span><span class="s2">"-dPassThroughJPEGImages=false"</span><span class="p">)</span>
+<span class="n">dict_</span> <span class="o">=</span> <span class="n">f</span><span class="s2">"&lt;&lt; /QFactor {qfactor} /Blend 1 /HSamples [2 1 1 2] /VSamples [2 1 1 2] &gt;&gt;"</span>
+<span class="n">prologue</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"-c"</span><span class="p">,</span> <span class="n">f</span><span class="s2">"&lt;&lt; /ColorImageDict {dict_} /GrayImageDict {dict_} &gt;&gt; setdistillerparams"</span><span class="p">,</span>
+            <span class="s2">"-f"</span><span class="p">]</span>
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<p>Each step of the ladder is tried in order until one fits. On the four-page scan (1.20 MB): the three presets all came out <em>larger</em>, then 150 dpi at QFactor 0.76 gave 0.558 MB, and the steps after that go down to 0.040 MB at 50 dpi, which is the "still readable, barely" end. A 600 KB limit stops at the first image step, at 150 dpi, which still reads comfortably on screen.</p>
+
+<h2>
+  <a name="testing-size-targets" href="#testing-size-targets">
+  </a>
+  Testing size targets
+</h2>
+
+<p>These tests can't be "convert a small PNG and check it worked". They use worst cases on purpose: pure random noise for images (it barely compresses), a 720p video encoded at 6 Mbit/s, a 30-second noise track at 320 kbit/s, and a PDF full of noise pages. Each test asserts the result is at or under the limit, and the photo test also asserts it's <em>above</em> a floor, so "fits" can't quietly become "crushed":<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight python"><code><span class="n">out</span> <span class="o">=</span> <span class="nf">convert</span><span class="p">(</span><span class="n">src</span><span class="p">,</span> <span class="s2">"fit-10mb"</span><span class="p">,</span> <span class="nc">Options</span><span class="p">(</span><span class="n">fit_bytes</span><span class="o">=</span><span class="mi">400_000</span><span class="p">)</span><span class="p">)</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+<span class="k">assert</span> <span class="n">out</span><span class="p">.</span><span class="nf">stat</span><span class="p">(</span><span class="p">)</span><span class="p">.</span><span class="n">st_size</span> <span class="o">&lt;=</span> <span class="mi">400_000</span>
+<span class="k">assert</span> <span class="n">out</span><span class="p">.</span><span class="nf">stat</span><span class="p">(</span><span class="p">)</span><span class="p">.</span><span class="n">st_size</span> <span class="o">&gt;</span> <span class="mi">250_000</span>  <span class="c1"># used most of the budget, not crushed</span>
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<p>The command line got the same scrutiny. In the first version, <code>dotmorph convert a.jpg --to webp --fit 1M</code> converted to WebP and silently ignored the limit. Now <code>--fit</code> only works with the size tools, and says so:<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight plaintext"><code>dotmorph convert: --fit works with the size tools, not --to webp (drop --to, or use --to fit-10mb / fit-16mb / fit-25mb)
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<h2>
+  <a name="try-it" href="#try-it">
+  </a>
+  Try it
+</h2>
+
+
+
+<div class="highlight js-code-highlight">
+<pre class="highlight shell"><code>dotmorph convert clip.mp4 --fit 8M        <span class="c"># any limit</span>
+dotmorph convert photos/*.jpg --to fit-10mb
+dotmorph convert scan.pdf --to fit-25mb
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<p>Or right-click the file → DotMorph → Tools → <strong>≤ 10 MB</strong>.</p>
+
+<p><strong>Part 7</strong> is the last part about 2.2, and the most fun to build: seven UI sounds made from sine waves in pure Python, nine languages with real plural rules, and a screenshot for this series that caught a bug my tests had missed.</p>
+
+<p>DotMorph is free and open source: <a href="https://github.com/kareem2099/DotMorph" target="_blank" rel="noopener noreferrer">github.com/kareem2099/DotMorph</a>.</p>
+
+
+  </article>
+  <div class="post-origin">
+    Originally published on <a href="https://dev.to/freerave/fit-any-file-under-10-mb-binary-search-bitrate-math-and-a-pdf-that-grew-34b3" target="_blank" rel="noopener noreferrer">dev.to</a>
+    · ❤ 1 · 💬 0
+    · <a href="https://dev.to/freerave/fit-any-file-under-10-mb-binary-search-bitrate-math-and-a-pdf-that-grew-34b3#comments" target="_blank" rel="noopener noreferrer">Join the discussion →</a>
+  </div>
+</main>
+<footer class="blog-foot"><a href="/">freerave.dev</a> · <a href="https://dev.to/freerave" target="_blank" rel="noopener noreferrer">dev.to/@freerave</a></footer>
+</body>
+</html>

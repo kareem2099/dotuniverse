@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; media-src 'self' https:; frame-src https:; connect-src 'self';">
+<title>Shipping a Linux app five ways from one signed tag — FreeRave</title>
+<meta name="description" content="Part 3 ended with a wheel that works great on my machine. This post is about getting it onto everyone...">
+<link rel="canonical" href="https://dev.to/freerave/shipping-a-linux-app-five-ways-from-one-signed-tag-54kf">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://dev.to/freerave/shipping-a-linux-app-five-ways-from-one-signed-tag-54kf">
+<meta property="og:title" content="Shipping a Linux app five ways from one signed tag — FreeRave">
+<meta property="og:description" content="Part 3 ended with a wheel that works great on my machine. This post is about getting it onto everyone...">
+<meta property="og:image" content="https://media2.dev.to/dynamic/image/width=1200,height=627,fit=cover,gravity=auto,format=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2F8u2t9opjh7s68u4d0ufu.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#00e5ff">
+<link rel="icon" type="image/svg+xml" href="/assets/icon.svg">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/blog/blog.css">
+</head>
+<body>
+<nav class="blog-nav">
+  <a href="/" class="blog-brand"><span>Free</span>Rave</a>
+  <a href="/blog/">// blog</a>
+</nav>
+<main class="post">
+  <img class="post-cover" src="https://media2.dev.to/dynamic/image/width=1000,height=420,fit=cover,gravity=auto,format=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2F8u2t9opjh7s68u4d0ufu.png" alt="">
+  <h1 class="post-title">Shipping a Linux app five ways from one signed tag</h1>
+  <div class="post-meta">
+    <time datetime="2026-11-27T13:28:52Z">27 November 2026</time> · 8 min read
+    <div class="post-tags"><span class="post-tag">#linux</span><span class="post-tag">#python</span><span class="post-tag">#devops</span><span class="post-tag">#githubactions</span></div>
+  </div>
+  <article class="post-body">
+<p><a href="https://dev.to/freerave/making-a-file-converter-feel-alive-with-qml-5gl6">Part 3</a> ended with a wheel that works great on my machine. This post is about getting it onto everyone else's, and about the moment AppImageHub showed me that "works on my machine" also covered my CI.</p>
+
+<h2>
+  <a name="five-packages-on-purpose" href="#five-packages-on-purpose">
+  </a>
+  Five packages, on purpose
+</h2>
+
+<p>Linux users install software in very different ways, so DotMorph ships five:</p>
+
+<div class="table-wrapper-paragraph"><table>
+<thead>
+<tr>
+<th>Package</th>
+<th>For</th>
+<th>Uses the system's Qt?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>
+<strong>pipx</strong> (PyPI)</td>
+<td>anyone with Python 3.10+</td>
+<td>no, pulls PySide6-Essentials</td>
+</tr>
+<tr>
+<td><strong>AppImage</strong></td>
+<td>"just give me one file"</td>
+<td>no, everything is inside</td>
+</tr>
+<tr>
+<td><strong>.deb</strong></td>
+<td>Debian, Ubuntu, Kali</td>
+<td>yes (<code>python3-pyside6.*</code>)</td>
+</tr>
+<tr>
+<td><strong>Arch package</strong></td>
+<td>Arch and friends, today</td>
+<td>yes (<code>pyside6</code>)</td>
+</tr>
+<tr>
+<td><strong>AUR</strong></td>
+<td><code>yay -S dotmorph</code></td>
+<td>yes</td>
+</tr>
+</tbody>
+</table></div>
+
+<p>There's <strong>no Flatpak</strong>, and that's deliberate. DotMorph runs ffmpeg, LibreOffice and friends from your system, adds itself to your file manager, registers a global hotkey, and installs systemd user units for watched folders. A Flatpak sandbox blocks every one of those, so it would only be a lesser copy of the AppImage.</p>
+
+<h2>
+  <a name="one-tag-every-package" href="#one-tag-every-package">
+  </a>
+  One tag, every package
+</h2>
+
+<p><a href="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fhlexmyi728e8o4zvxnng.png" class="article-body-image-wrapper"><img src="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fhlexmyi728e8o4zvxnng.png" alt="The release pipeline: a signed tag, tests, build and smoke tests, checksums and signatures, then GitHub Release, PyPI and AUR" loading="lazy" width="800" height="320"></a></p>
+
+<p>Pushing a <code>vX.Y.Z</code> tag runs <code>.github/workflows/release.yml</code>:</p>
+
+<ol>
+<li>
+<strong>Tests</strong> on Python 3.10, 3.12 and 3.13, including the real QML wheel offscreen.</li>
+<li>
+<strong>Build and smoke-test</strong> every package: the wheel and sdist (<code>twine check</code>), the <code>.deb</code> (it must run <code>--version</code>), the AppImage, and an Arch package built with <code>makepkg</code> in an <code>archlinux</code> container, checked with <code>namcap</code>, installed and run.</li>
+<li>
+<strong>Checksums and signatures</strong>: one <code>SHA256SUMS</code> file and a detached <code>.asc</code> GPG signature for every file. The workflow verifies all of them before going further.</li>
+<li>
+<strong>Publish</strong>: the GitHub Release (notes taken from the CHANGELOG), then PyPI, then the AUR.</li>
+</ol>
+
+<p>PyPI uses <strong>trusted publishing</strong>. There's no API token in the repository at all: PyPI trusts this specific workflow file in this specific repository, through a GitHub environment that only release tags can use. The uploads also carry PEP 740 attestations.</p>
+
+<p>The tags themselves are signed (<code>git tag -s</code>), so GitHub shows them as <strong>Verified</strong>. A manual run of the workflow is a dry run: everything except the publishing steps. The whole thing takes about four minutes.</p>
+
+<p>All of the packaging logic lives in one script, <code>packaging/build.py</code> (<code>assets</code>, <code>deb</code>, <code>appimage</code>, <code>aur</code>, <code>sums</code>…), so CI and my laptop run exactly the same code.</p>
+
+<h2>
+  <a name="the-appimage-three-bugs-in" href="#the-appimage-three-bugs-in">
+  </a>
+  The AppImage, three bugs in
+</h2>
+
+<p>The AppImage is built with <a href="https://github.com/niess/python-appimage" target="_blank" rel="noopener noreferrer">python-appimage</a>: a relocatable Python, with pip installing PySide6 and DotMorph into it. Here's what that taught me.</p>
+
+<h3>
+  <a name="bug-1-raw-cannot-open-610-endraw-" href="#bug-1-raw-cannot-open-610-endraw-">
+  </a>
+  Bug 1: <code>cannot open 6.10</code>
+</h3>
+
+<p>PySide6 6.10+ wheels need glibc 2.34. PySide6 6.9 needs 2.28, which means Ubuntu 20.04, Debian 11 and RHEL 8. So I pinned <code>PySide6-Essentials&lt;6.10</code>, and the build failed with <code>cannot open 6.10</code>.</p>
+
+<p>python-appimage passes requirements through a shell, unquoted, so <code>&lt;6.10</code> became "read input from a file named 6.10". The fix is an operator with no shell meaning:<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight python"><code><span class="c1"># manylinux_2_28 wheels: runs on glibc 2.28+. Written with ~= (6.9.x): python-appimage passes</span>
+<span class="c1"># requirements through the shell unquoted, so "&lt;" or "&gt;" would become redirections.</span>
+<span class="no">APPIMAGE_PYSIDE</span> <span class="o">=</span> <span class="s2">"PySide6-Essentials~=6.9.0"</span>
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<h3>
+  <a name="bug-2-raw-settingsx8664appimage-endraw-" href="#bug-2-raw-settingsx8664appimage-endraw-">
+  </a>
+  Bug 2: <code>Settings-x86_64.AppImage</code>
+</h3>
+
+<p>The first release produced a file called <code>Settings-x86_64.AppImage</code>. python-appimage names the image after the <strong>last</strong> <code>Name=</code> line in the desktop file, and the last one belonged to the launcher's "Settings" action. The desktop file inside the AppImage now keeps only the main entry.</p>
+
+<h3>
+  <a name="bug-3-109-mb-for-a-file-converter" href="#bug-3-109-mb-for-a-file-converter">
+  </a>
+  Bug 3: 109 MB for a file converter
+</h3>
+
+<p>DotMorph's own code is under 1 MB. The AppImage was 109 MB. I unpacked it and measured: 272 MB of the 357 MB inside was PySide6, and a lot of it is developer tooling that a running app never touches. <code>lupdate</code> alone was 53 MB, plus Qt Designer, <code>qmlls</code>, test and compiler libraries, unused Quick Controls styles, type stubs and pip.</p>
+
+<p>python-appimage can leave the AppDir unpacked (<code>--no-packaging</code>), so the build now trims it before packing it with appimagetool:<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight python"><code><span class="no">APPIMAGE_TRIM</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"pip"</span><span class="p">,</span> <span class="s2">"pip-*.dist-info"</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">(</span><span class="n">f</span><span class="s2">"PySide6/{tool}"</span> <span class="k">for</span> <span class="n">tool</span> <span class="k">in</span> <span class="p">(</span>
+        <span class="s2">"lupdate"</span><span class="p">,</span> <span class="s2">"lrelease"</span><span class="p">,</span> <span class="s2">"linguist"</span><span class="p">,</span> <span class="s2">"assistant"</span><span class="p">,</span> <span class="s2">"designer"</span><span class="p">,</span> <span class="s2">"qmlls"</span><span class="p">,</span> <span class="s2">"qmlformat"</span><span class="p">,</span> <span class="p">.</span><span class="p">.</span><span class="p">.</span><span class="p">)</span><span class="p">)</span><span class="p">,</span>
+    <span class="s2">"PySide6/*.pyi"</span><span class="p">,</span> <span class="s2">"PySide6/include"</span><span class="p">,</span> <span class="s2">"PySide6/typesystems"</span><span class="p">,</span> <span class="s2">"PySide6/glue"</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">(</span><span class="n">f</span><span class="s2">"PySide6/Qt/lib/libQt6{lib}.so*"</span> <span class="k">for</span> <span class="n">lib</span> <span class="k">in</span> <span class="p">(</span>
+        <span class="s2">"Designer"</span><span class="p">,</span> <span class="s2">"DesignerComponents"</span><span class="p">,</span> <span class="s2">"WaylandCompositor"</span><span class="p">,</span> <span class="s2">"QmlCompiler"</span><span class="p">,</span> <span class="s2">"Help"</span><span class="p">,</span> <span class="p">.</span><span class="p">.</span><span class="p">.</span><span class="p">)</span><span class="p">)</span><span class="p">,</span>
+    <span class="p">.</span><span class="p">.</span><span class="p">.</span>
+<span class="p">)</span>
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<p>Deleting files from a bundle is how you ship a broken app, so there's a guard in two places. <code>APPIMAGE_KEEP</code> lists what the app does load (QtQuick, Shapes, Effects, Particles, Dialogs, the Basic and Fusion styles, the xcb and wayland platform plugins, ICU…), and the build fails if trimming removed any of it. A unit test also parses every <code>import</code> in the QML files and checks that no trim pattern matches those modules.</p>
+
+<p><strong>Result: 109 MB → 73 MB</strong>, with the same features.</p>
+
+<h2>
+  <a name="works-on-my-machine-including-ci" href="#works-on-my-machine-including-ci">
+  </a>
+  "Works on my machine", including CI
+</h2>
+
+<p>I submitted the AppImage to <a href="https://appimage.github.io" target="_blank" rel="noopener noreferrer">AppImageHub</a>, the community catalog that app stores like AppImagePool read from. Their bot downloads the AppImage, starts it on the oldest supported Ubuntu LTS with no network, and expects a window within 30 seconds. It replied:</p>
+
+<blockquote>
+<p>ERROR: The application exited within 11 seconds instead of showing a window</p>
+</blockquote>
+
+<p>The log said <code>libxkbcommon-x11.so.0: cannot open shared object file</code>, and Qt added that it needs <code>libxcb-cursor0</code> for its X11 plugin.</p>
+
+<p>My smoke tests had all passed, for two reasons. My desktop has those libraries because it has a full desktop with Qt apps. And my CI runner had them because <strong>I had installed them myself</strong> in the workflow so that the smoke test could run. The smoke test also used Qt's <code>offscreen</code> platform, which never loads the X11 plugin at all.</p>
+
+<p>So I reproduced their machine instead of guessing. I used a clean <code>ubuntu:22.04</code> container with only an X server and the libraries the AppImage spec expects every host to provide (libX11, libxcb, libGL, fontconfig…), and no network:<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight plaintext"><code>ImportError: libxkbcommon.so.0: cannot open shared object file: No such file or directory
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<p>Comparing what Qt's xcb plugin needs with what that machine has gave a list of 16 libraries: <code>libxkbcommon</code>, <code>libxkbcommon-x11</code>, <code>libxcb-cursor</code>, <code>-icccm</code>, <code>-image</code>, <code>-keysyms</code>, <code>-render-util</code> and nine more XCB extensions. None of them are in PySide6, and none are on the "host provides it" list.</p>
+
+<p>Bundling them raises one more question: built where? Copying them from a modern distro could quietly raise the glibc requirement and break the "glibc 2.28" promise. The build takes them from <strong>AlmaLinux 8</strong>, the base of manylinux_2_28, and the newest glibc symbol any of them uses is 2.17:<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight python"><code><span class="k">def</span> <span class="nf">fetch_x11_libs</span><span class="p">(</span><span class="n">dest</span><span class="p">:</span> <span class="nc">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kt">list</span><span class="p">[</span><span class="nc">Path</span><span class="p">]</span><span class="p">:</span>
+    <span class="s2">"""Copy APPIMAGE_X11_LIBS from an AlmaLinux 8 container into dest (next to Qt's libraries,
+    which find them through their $ORIGIN runpath)."""</span>
+    <span class="n">script</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="s2">"set -e; dnf -q -y install epel-release &gt;/dev/null; "</span>
+        <span class="n">f</span><span class="s2">"dnf -q -y install {' '.join(X11_LIBS_PACKAGES)} &gt;/dev/null; "</span>
+        <span class="n">f</span><span class="s2">"for l in {' '.join(APPIMAGE_X11_LIBS)}; do cp -L /usr/lib64/$l /out/; done; "</span>
+        <span class="p">.</span><span class="p">.</span><span class="p">.</span>
+    <span class="p">)</span>
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<p>No <code>patchelf</code> was needed. <code>libQt6XcbQpa</code> has a <code>$ORIGIN</code> runpath and links every one of those libraries directly, so placing them next to it is enough. The total cost is <strong>1.1 MB</strong>.</p>
+
+<h3>
+  <a name="the-test-that-keeps-it-fixed" href="#the-test-that-keeps-it-fixed">
+  </a>
+  The test that keeps it fixed
+</h3>
+
+<p>The important part was making sure this can't come back silently. <code>build.py appimage-test</code> now does what AppImageHub does. It builds the clean Ubuntu 22.04 image, starts the extracted AppImage offline under Xvfb on the real X11 plugin, and requires a DotMorph window after 15 seconds. The release workflow runs it on every build. I checked it in both directions: the old 2.0.1 AppImage fails it with the same error, and 2.0.2 passes.</p>
+
+<p>That test hung on its first run, for an unexpected reason. Inside the container, <code>xvfb-run</code> ended up as <strong>PID 1</strong>. It waits for a signal from Xvfb saying the server is ready, and PID 1 doesn't get default signal handling, so it waited forever. <code>docker run --init</code> puts a tiny init in front of it. The test also has a hard time limit now, so a hang fails the build instead of stalling it.</p>
+
+<p>AppImageHub's bot re-tested 2.0.2: <strong>Test passed</strong>, with a screenshot of the wheel. Once the screenshot was approved, the same bot merged the pull request, and DotMorph went <a href="https://appimage.github.io" target="_blank" rel="noopener noreferrer">into the catalog</a>.</p>
+
+<h3>
+  <a name="updates-without-redownloading-73-mb" href="#updates-without-redownloading-73-mb">
+  </a>
+  Updates without re-downloading 73 MB
+</h3>
+
+<p>AppImages can carry update information. DotMorph's says "look at the latest GitHub release for a file matching <code>DotMorph-*x86_64.AppImage.zsync</code>":<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight python"><code><span class="no">APPIMAGE_UPDATE_INFO</span> <span class="o">=</span> <span class="p">(</span><span class="n">f</span><span class="s2">"gh-releases-zsync|{REPO.replace('/', '|')}|latest"</span>
+                        <span class="s2">"|DotMorph-*x86_64.AppImage.zsync"</span><span class="p">)</span>
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<p><code>appimagetool -u</code> embeds it and writes the <code>.zsync</code> file next to the image, and the release ships, sums and signs it. AppImageUpdate and AppImageLauncher then download only the blocks that changed.</p>
+
+<p>This feature hung CI too, of course. On the runner the AppImage runs with <code>APPIMAGE_EXTRACT_AND_RUN=1</code>, because there's no FUSE there. With that variable set, the runtime ignores <code>--appimage-updateinformation</code> and simply starts the app, so the step never finished. Now that check runs without the variable, and every smoke-test step has a time limit.</p>
+
+<h2>
+  <a name="catalogs-one-source-of-truth" href="#catalogs-one-source-of-truth">
+  </a>
+  Catalogs: one source of truth
+</h2>
+
+<p>Packages are only half of it; people also need to find them. Besides PyPI, DotMorph is listed in two catalogs, and neither one needed a separate upload:</p>
+
+<ul>
+<li>
+<strong><a href="https://appimage.github.io" target="_blank" rel="noopener noreferrer">The AppImage catalog</a></strong>: the entry is a single file containing the GitHub repository URL. Their bot picks the newest release's AppImage on its own, so new versions need no new pull request.</li>
+<li>
+<strong><a href="https://www.opendesktop.org/p/2380213/" target="_blank" rel="noopener noreferrer">OpenDesktop</a></strong> (the same listing also appears on <a href="https://www.appimagehub.com/p/2380213/" target="_blank" rel="noopener noreferrer">AppImageHub.com</a>): its file manager has an "Add URL" button that copies a file from a link. The three packages there come straight from the signed GitHub release, so OpenDesktop serves exactly the bytes that <code>SHA256SUMS</code> describes.</li>
+</ul>
+
+<p>Builds are uploaded to exactly one place, the GitHub release, and the workflow does that, not me.</p>
+
+<h2>
+  <a name="the-deb-and-arch-packages-use-your-qt" href="#the-deb-and-arch-packages-use-your-qt">
+  </a>
+  The .deb and Arch packages use your Qt
+</h2>
+
+<p>The <code>.deb</code> is built with plain <code>dpkg-deb</code> and depends on the distribution's PySide6 and QML modules, version 6.6 or newer. On a release that's too old, apt <strong>refuses</strong> to install it, which beats installing something that crashes on start. The Arch package is built from the same <code>PKGBUILD</code> the AUR gets, inside an Arch container, so the AUR recipe is tested on every release before anyone runs it.</p>
+
+<h2>
+  <a name="ci-that-doesnt-randomly-fail" href="#ci-that-doesnt-randomly-fail">
+  </a>
+  CI that doesn't randomly fail
+</h2>
+
+<p>Most of my red CI runs had nothing to do with my code:</p>
+
+<ul>
+<li>
+<strong>apt mirrors stall.</strong> Every apt call now retries with 30-second timeouts (<code>Acquire::Retries</code>, <code>Acquire::http::Timeout</code>).</li>
+<li>
+<strong>man-db rebuilds its index after every install</strong>, sometimes for minutes, so CI disables that.</li>
+<li>Every job and every slow step has a <code>timeout-minutes</code>, so a stuck run fails in minutes instead of six hours later.</li>
+<li>Timing-sensitive tests (watch folders, the daemon, cancel) wait for real readiness signals instead of fixed sleeps, so they pass with every CPU core saturated.</li>
+</ul>
+
+<h2>
+  <a name="verify-what-you-download" href="#verify-what-you-download">
+  </a>
+  Verify what you download
+</h2>
+
+<p>Every release file has a checksum and a signature:<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight shell"><code>gpg --import dotmorph-signing-key.asc          <span class="c"># attached to every release</span>
+gpg --fingerprint kareem209907@gmail.com       <span class="c"># must be 0F04 6781 3146 DE68 272E  DC82 145D 3459 56DE 18D2</span>
+gpg --verify SHA256SUMS.asc SHA256SUMS         <span class="c"># the checksums really come from the release</span>
+sha256sum --ignore-missing -c SHA256SUMS       <span class="c"># your files match them</span>
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<p>The fingerprint is also printed in the README and in <code>SECURITY.md</code>, so you can compare it against a second source.</p>
+
+<h2>
+  <a name="lessons" href="#lessons">
+  </a>
+  Lessons
+</h2>
+
+<ol>
+<li>
+<strong>Test on the machine your users have, not the one you have.</strong> A clean container is cheap, and "my CI is green" proved nothing about a fresh install.</li>
+<li><strong>Every "remove files" step needs a "these must survive" check.</strong></li>
+<li>
+<strong>Put a time limit on everything in CI.</strong> Both of my hangs would have been 6-hour stalls without one.</li>
+<li>
+<strong>Make releases boring.</strong> One script, one tag, a dry-run mode, and every artifact verified before anything is published.</li>
+</ol>
+
+<p>That's how 2.0 shipped. Since then, DotMorph 2.2 learned to transcribe, read scans, fit files under a size limit, play sounds and speak nine languages, and the same pipeline shipped it with one signed tag. <strong>Part 5</strong> starts that story.</p>
+
+<p>DotMorph is free and open source:</p>
+
+<ul>
+<li>
+<strong>GitHub:</strong> <a href="https://github.com/kareem2099/DotMorph" target="_blank" rel="noopener noreferrer">kareem2099/DotMorph</a>
+</li>
+<li>
+<strong>Project page:</strong> <a href="https://dotsuite.dev/en/product/dotmorph" target="_blank" rel="noopener noreferrer">dotsuite.dev/en/product/dotmorph</a>
+</li>
+<li>
+<strong>Install:</strong> <code>pipx install 'dotmorph[gui]'</code>, or the AppImage, <code>.deb</code> and Arch package from the <a href="https://github.com/kareem2099/DotMorph/releases" target="_blank" rel="noopener noreferrer">releases</a>
+</li>
+<li>
+<strong>Also on:</strong> <a href="https://www.appimagehub.com/p/2380213/" target="_blank" rel="noopener noreferrer">AppImageHub</a> · <a href="https://www.opendesktop.org/p/2380213/" target="_blank" rel="noopener noreferrer">OpenDesktop</a>
+</li>
+</ul>
+
+
+  </article>
+  <div class="post-origin">
+    Originally published on <a href="https://dev.to/freerave/shipping-a-linux-app-five-ways-from-one-signed-tag-54kf" target="_blank" rel="noopener noreferrer">dev.to</a>
+    · ❤ 1 · 💬 2
+    · <a href="https://dev.to/freerave/shipping-a-linux-app-five-ways-from-one-signed-tag-54kf#comments" target="_blank" rel="noopener noreferrer">Join the discussion →</a>
+  </div>
+</main>
+<footer class="blog-foot"><a href="/">freerave.dev</a> · <a href="https://dev.to/freerave" target="_blank" rel="noopener noreferrer">dev.to/@freerave</a></footer>
+</body>
+</html>

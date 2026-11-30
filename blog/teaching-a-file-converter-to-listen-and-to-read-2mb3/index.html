@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; media-src 'self' https:; frame-src https:; connect-src 'self';">
+<title>Teaching a file converter to listen and to read — FreeRave</title>
+<meta name="description" content="A few weeks after part 1 went out, someone opened an issue on DotMorph asking for one thing: drag an...">
+<link rel="canonical" href="https://dev.to/freerave/teaching-a-file-converter-to-listen-and-to-read-2mb3">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://dev.to/freerave/teaching-a-file-converter-to-listen-and-to-read-2mb3">
+<meta property="og:title" content="Teaching a file converter to listen and to read — FreeRave">
+<meta property="og:description" content="A few weeks after part 1 went out, someone opened an issue on DotMorph asking for one thing: drag an...">
+<meta property="og:image" content="https://media2.dev.to/dynamic/image/width=1200,height=627,fit=cover,gravity=auto,format=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fj4glipcbylhnpi5n8kq7.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#00e5ff">
+<link rel="icon" type="image/svg+xml" href="/assets/icon.svg">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/blog/blog.css">
+</head>
+<body>
+<nav class="blog-nav">
+  <a href="/" class="blog-brand"><span>Free</span>Rave</a>
+  <a href="/blog/">// blog</a>
+</nav>
+<main class="post">
+  <img class="post-cover" src="https://media2.dev.to/dynamic/image/width=1000,height=420,fit=cover,gravity=auto,format=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fj4glipcbylhnpi5n8kq7.png" alt="">
+  <h1 class="post-title">Teaching a file converter to listen and to read</h1>
+  <div class="post-meta">
+    <time datetime="2026-11-28T11:11:00Z">28 November 2026</time> · 8 min read
+    <div class="post-tags"><span class="post-tag">#linux</span><span class="post-tag">#python</span><span class="post-tag">#opensource</span><span class="post-tag">#ai</span></div>
+  </div>
+  <article class="post-body">
+<p>A few weeks after <a href="https://dev.to/freerave/i-built-a-radial-menu-that-converts-any-file-on-linux-4c4m">part 1</a> went out, someone opened an issue on DotMorph asking for one thing: drag an audio file onto the wheel and get its text back, as a file or straight to the clipboard.</p>
+
+<p>It was a good request, and it changed how I thought about the app. Until then DotMorph converted <em>formats</em>: PNG to WebP, MOV to MP4. A transcript isn't another format of the same audio. It's what the audio <em>says</em>. The same goes for a screenshot of an error message, or a scanned invoice. So 2.2 teaches DotMorph to listen and to read, without breaking the rule that nothing leaves your machine.</p>
+
+<p><a href="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fpsiuxuygcxsd6t4ecwil.png" class="article-body-image-wrapper"><img src="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fpsiuxuygcxsd6t4ecwil.png" alt="The DotMorph wheel for a voice memo: the Docs fan offers TXT, SRT and VTT" loading="lazy" width="620" height="620"></a></p>
+
+<h2>
+  <a name="why-whispercpp-and-not-pip-install-whisper" href="#why-whispercpp-and-not-pip-install-whisper">
+  </a>
+  Why whisper.cpp, and not "pip install whisper"
+</h2>
+
+<p>OpenAI's Whisper is the obvious model. The obvious way to run it is the Python package, which pulls in PyTorch: gigabytes of dependencies for one feature of a file converter. That was never going to ship in a .deb.</p>
+
+<p><a href="https://github.com/ggml-org/whisper.cpp" target="_blank" rel="noopener noreferrer">whisper.cpp</a> runs the same models in plain C++ on the CPU, and it's already packaged: <code>whisper.cpp-tools</code> on Debian and Kali, <code>whisper-cpp</code> on Fedora, <code>whisper.cpp</code> on Arch. It gives you a <code>whisper-cli</code> binary, and DotMorph is built around exactly that kind of tool. In <a href="https://dev.to/freerave/8-backends-one-engine-and-the-svg-bug-that-started-it-all-3ooo">part 2</a> I described how every converter is a backend that declares what it needs, and the registry only offers what's installed. Transcription is just one more backend:<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight python"><code><span class="no">WHISPER</span> <span class="o">=</span> <span class="nc">Requirement</span><span class="p">(</span><span class="s2">"whisper-cli"</span><span class="p">,</span> <span class="p">{</span><span class="s2">"apt"</span><span class="p">:</span> <span class="s2">"whisper.cpp-tools"</span><span class="p">,</span> <span class="s2">"dnf"</span><span class="p">:</span> <span class="s2">"whisper-cpp"</span><span class="p">,</span>
+                                      <span class="s2">"pacman"</span><span class="p">:</span> <span class="s2">"whisper.cpp"</span><span class="p">,</span> <span class="s2">"zypper"</span><span class="p">:</span> <span class="s2">"whisper-cpp"</span><span class="p">}</span><span class="p">,</span>
+                      <span class="s2">"speech to text"</span><span class="p">)</span>
+<span class="no">TARGETS</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"txt"</span><span class="p">,</span> <span class="s2">"srt"</span><span class="p">,</span> <span class="s2">"vtt"</span><span class="p">,</span> <span class="s2">"copy-text"</span><span class="p">}</span>
+
+
+<span class="k">class</span> <span class="nc">WhisperBackend</span><span class="p">(</span><span class="nc">Backend</span><span class="p">)</span><span class="p">:</span>
+    <span class="n">name</span> <span class="o">=</span> <span class="s2">"whisper"</span>
+    <span class="n">requirements</span> <span class="o">=</span> <span class="p">(</span><span class="no">WHISPER</span><span class="p">,</span> <span class="no">FFMPEG</span><span class="p">,</span> <span class="no">MODEL</span><span class="p">)</span>
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<p>Three requirements: the binary, ffmpeg (more on that below), and a model file. If any of them is missing, TXT, SRT and VTT simply don't appear for audio files, and <code>dotmorph doctor</code> says what to install. No error dialogs, no half-working menu entries.</p>
+
+<h2>
+  <a name="the-model-is-the-one-download" href="#the-model-is-the-one-download">
+  </a>
+  The model is the one download
+</h2>
+
+<p>The binary is small, but it needs a model: a <code>ggml-*.bin</code> file from the whisper.cpp project. They range from 75 MB (<code>tiny</code>) to 1.6 GB (<code>large-v3-turbo</code>). DotMorph defaults to <code>base</code>, 142 MB, which handles clear speech in most languages and runs fine on a laptop CPU.<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight shell"><code>sudo apt install whisper.cpp-tools
+dotmorph whisper --download          <span class="c"># base, 142 MB</span>
+dotmorph whisper --download small    <span class="c"># or tiny, medium, large-v3-turbo</span>
+dotmorph whisper --list              <span class="c"># what's installed, and where</span>
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<p>This is the only time DotMorph goes online, and only because you typed that command. Models go to <code>~/.local/share/dotmorph/whisper/</code>, are downloaded to a <code>.part</code> file first and checked against the server's length before being renamed, so a dropped connection never leaves a broken model behind.</p>
+
+<p>Finding the model is a small function with an order that matters:<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight python"><code><span class="k">def</span> <span class="nf">find_model</span><span class="p">(</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nc">Path</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="s2">"""$DOTMORPH_WHISPER_MODEL, else the default model, else the best one installed."""</span>
+    <span class="n">env</span> <span class="o">=</span> <span class="n">os</span><span class="p">.</span><span class="n">environ</span><span class="p">.</span><span class="nf">get</span><span class="p">(</span><span class="s2">"DOTMORPH_WHISPER_MODEL"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">env</span><span class="p">:</span>
+        <span class="k">return</span> <span class="nc">Path</span><span class="p">(</span><span class="n">env</span><span class="p">)</span> <span class="k">if</span> <span class="nc">Path</span><span class="p">(</span><span class="n">env</span><span class="p">)</span><span class="p">.</span><span class="nf">is_file</span><span class="p">(</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="n">models</span> <span class="o">=</span> <span class="nf">installed_models</span><span class="p">(</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">models</span><span class="p">.</span><span class="nf">get</span><span class="p">(</span><span class="no">DEFAULT_MODEL</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">next</span><span class="p">(</span><span class="nb">iter</span><span class="p">(</span><span class="n">models</span><span class="p">.</span><span class="nf">values</span><span class="p">(</span><span class="p">)</span><span class="p">)</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<p>The model check is itself a <code>Requirement</code> subclass whose <code>present()</code> calls <code>find_model()</code>, and whose install hint is <code>dotmorph whisper --download</code>. So the doctor, the wheel and the CLI all agree on one answer.</p>
+
+<h2>
+  <a name="from-a-voice-memo-to-subtitles" href="#from-a-voice-memo-to-subtitles">
+  </a>
+  From a voice memo to subtitles
+</h2>
+
+<p><a href="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fczgkk09p7s1x6wmq8lo9.png" class="article-body-image-wrapper"><img src="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fczgkk09p7s1x6wmq8lo9.png" alt="The transcription pipeline: ffmpeg makes a 16 kHz mono WAV, whisper-cli writes SRT, DotMorph finalizes the file or copies the text" loading="lazy" width="800" height="298"></a></p>
+
+<p>whisper.cpp wants 16 kHz mono PCM. Your files are MP3s, Opus voice notes from your phone, MKV screen recordings. So the backend runs ffmpeg first, then whisper-cli:<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight python"><code><span class="n">code</span><span class="p">,</span> <span class="n">err</span> <span class="o">=</span> <span class="nf">run_tool</span><span class="p">(</span>
+    <span class="p">[</span><span class="n">ffmpeg</span><span class="p">,</span> <span class="s2">"-nostdin"</span><span class="p">,</span> <span class="s2">"-hide_banner"</span><span class="p">,</span> <span class="s2">"-y"</span><span class="p">,</span> <span class="s2">"-i"</span><span class="p">,</span> <span class="kt">str</span><span class="p">(</span><span class="n">src</span><span class="p">)</span><span class="p">,</span>
+     <span class="s2">"-vn"</span><span class="p">,</span> <span class="s2">"-ac"</span><span class="p">,</span> <span class="s2">"1"</span><span class="p">,</span> <span class="s2">"-ar"</span><span class="p">,</span> <span class="s2">"16000"</span><span class="p">,</span> <span class="s2">"-c:a"</span><span class="p">,</span> <span class="s2">"pcm_s16le"</span><span class="p">,</span> <span class="kt">str</span><span class="p">(</span><span class="n">wav</span><span class="p">)</span><span class="p">]</span><span class="p">,</span>
+    <span class="n">ctx</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="n">opts</span><span class="p">.</span><span class="n">timeout</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="p">.</span><span class="p">.</span><span class="p">.</span>
+<span class="n">code</span><span class="p">,</span> <span class="n">err</span> <span class="o">=</span> <span class="nf">run_tool</span><span class="p">(</span>
+    <span class="p">[</span><span class="n">exe</span><span class="p">,</span> <span class="s2">"-m"</span><span class="p">,</span> <span class="kt">str</span><span class="p">(</span><span class="n">model</span><span class="p">)</span><span class="p">,</span> <span class="s2">"-f"</span><span class="p">,</span> <span class="kt">str</span><span class="p">(</span><span class="n">wav</span><span class="p">)</span><span class="p">,</span> <span class="s2">"-l"</span><span class="p">,</span> <span class="nf">spoken</span><span class="p">(</span><span class="n">opts</span><span class="p">.</span><span class="n">language</span><span class="p">)</span><span class="p">,</span>
+     <span class="no">OUTPUT_FLAG</span><span class="p">[</span><span class="n">job</span><span class="p">.</span><span class="n">action</span><span class="p">]</span><span class="p">,</span> <span class="s2">"-of"</span><span class="p">,</span> <span class="kt">str</span><span class="p">(</span><span class="n">tmpdir</span> <span class="o">/</span> <span class="s2">"out"</span><span class="p">)</span><span class="p">,</span> <span class="s2">"-pp"</span><span class="p">,</span> <span class="s2">"-t"</span><span class="p">,</span> <span class="n">threads</span><span class="p">]</span><span class="p">,</span>
+    <span class="n">ctx</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="n">opts</span><span class="p">.</span><span class="n">timeout</span><span class="p">,</span> <span class="n">on_err_line</span><span class="o">=</span><span class="n">progress</span><span class="p">,</span>
+<span class="p">)</span>
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<p>Because the audio goes through ffmpeg anyway, video works for free: any MP4 or MKV becomes SRT subtitles. <code>-l auto</code> lets Whisper detect the language; <code>--lang ar</code> on the command line pins it.</p>
+
+<p>Everything runs inside the same <code>workdir()</code> + <code>finalize()</code> pattern as every other backend: whisper writes into a private temp folder, and only a finished file is moved next to your original, under a name that never overwrites anything.</p>
+
+<h2>
+  <a name="progress-from-stderr" href="#progress-from-stderr">
+  </a>
+  Progress from stderr
+</h2>
+
+<p>The wheel has a progress arc, and a long recording can take minutes. whisper.cpp has a <code>-pp</code> flag that prints lines like <code>progress = 37%</code>, but on <strong>stderr</strong>, while ffmpeg's <code>-progress</code> output (which the rest of DotMorph already parsed) is on stdout.</p>
+
+<p><code>run_tool()</code>, the one function every backend uses to run a tool (process group, cancel, timeout), already pumped stderr in a thread to keep its last lines for error messages. It got one new hook:<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight python"><code><span class="k">for</span> <span class="n">chunk</span> <span class="k">in</span> <span class="n">proc</span><span class="p">.</span><span class="n">stderr</span><span class="p">:</span>
+    <span class="n">err_chunks</span><span class="p">.</span><span class="nf">append</span><span class="p">(</span><span class="n">chunk</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">on_err_line</span><span class="p">:</span>
+        <span class="nf">on_err_line</span><span class="p">(</span><span class="n">chunk</span><span class="p">.</span><span class="nf">rstrip</span><span class="p">(</span><span class="s2">"\n"</span><span class="p">)</span><span class="p">)</span>
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<p>and the backend turns those lines into the arc, keeping the first 5% for the ffmpeg step:<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight python"><code><span class="n">_PROGRESS</span> <span class="o">=</span> <span class="n">re</span><span class="p">.</span><span class="nb">compile</span><span class="p">(</span><span class="n">r</span><span class="s2">"progress\s*=\s*(\d+)%"</span><span class="p">)</span>
+
+<span class="k">def</span> <span class="nf">progress</span><span class="p">(</span><span class="n">line</span><span class="p">:</span> <span class="kt">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">m</span> <span class="o">:=</span> <span class="n">_PROGRESS</span><span class="p">.</span><span class="nf">search</span><span class="p">(</span><span class="n">line</span><span class="p">)</span><span class="p">:</span>
+        <span class="n">ctx</span><span class="p">.</span><span class="nf">progress</span><span class="p">(</span><span class="mf">0.05</span> <span class="o">+</span> <span class="mf">0.9</span> <span class="o">*</span> <span class="kt">int</span><span class="p">(</span><span class="n">m</span><span class="p">.</span><span class="nf">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="p">)</span> <span class="o">/</span> <span class="mi">100</span><span class="p">)</span>
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<p>Cancel works the same as for a video encode: the whole process group is killed, the temp folder disappears, nothing is left behind.</p>
+
+<h2>
+  <a name="a-real-result" href="#a-real-result">
+  </a>
+  A real result
+</h2>
+
+<p>To have something I can show without anyone's voice, I made a 9-second clip with <code>espeak</code> and ran it through DotMorph with the smallest model, <code>tiny</code>:<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight shell"><code>espeak -v en-us -s 150 -w memo-en.wav <span class="s2">"Meeting notes. We ship version two point two on Friday. \
+  Kareem writes the release notes, and the tests must pass on Python three ten."</span>
+dotmorph convert memo-en.wav --to srt
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+
+
+<div class="highlight js-code-highlight">
+<pre class="highlight plaintext"><code>1
+00:00:00,000 --&gt; 00:00:06,720
+ meeting notes. We ship version 2.2 on Friday. Karim writes the release notes, and the
+
+2
+00:00:06,720 --&gt; 00:00:09,200
+ test must pass on Python 310.
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<p>That's unedited. Notice what it got right: "two point two" became <code>2.2</code>, the punctuation is there, the timestamps split at a sensible point. And what it didn't: my name became Karim, "tests" lost its s, and "Python three ten" became <code>310</code>. That's the tiny model on a robotic voice. <code>base</code> and <code>small</code> do noticeably better on real speech, which is why <code>base</code> is the default.</p>
+
+<h2>
+  <a name="copy-text" href="#copy-text">
+  </a>
+  Copy text
+</h2>
+
+<p>The issue asked for "copy/paste of the transcribed file", and that's the most useful form: you record a voice note, right-click it, and the text is in your clipboard. <strong>Copy text</strong> is a tool in the wheel:<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight python"><code><span class="k">def</span> <span class="nf">_copy_commands</span><span class="p">(</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kt">list</span><span class="p">[</span><span class="kt">list</span><span class="p">[</span><span class="kt">str</span><span class="p">]</span><span class="p">]</span><span class="p">:</span>
+    <span class="n">cmds</span> <span class="o">=</span> <span class="p">[</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">os</span><span class="p">.</span><span class="n">environ</span><span class="p">.</span><span class="nf">get</span><span class="p">(</span><span class="s2">"WAYLAND_DISPLAY"</span><span class="p">)</span> <span class="ow">and</span> <span class="n">shutil</span><span class="p">.</span><span class="nf">which</span><span class="p">(</span><span class="s2">"wl-copy"</span><span class="p">)</span><span class="p">:</span>
+        <span class="n">cmds</span><span class="p">.</span><span class="nf">append</span><span class="p">(</span><span class="p">[</span><span class="s2">"wl-copy"</span><span class="p">,</span> <span class="s2">"--type"</span><span class="p">,</span> <span class="s2">"text/plain;charset=utf-8"</span><span class="p">]</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">os</span><span class="p">.</span><span class="n">environ</span><span class="p">.</span><span class="nf">get</span><span class="p">(</span><span class="s2">"DISPLAY"</span><span class="p">)</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">shutil</span><span class="p">.</span><span class="nf">which</span><span class="p">(</span><span class="s2">"xclip"</span><span class="p">)</span><span class="p">:</span>
+            <span class="n">cmds</span><span class="p">.</span><span class="nf">append</span><span class="p">(</span><span class="p">[</span><span class="s2">"xclip"</span><span class="p">,</span> <span class="s2">"-selection"</span><span class="p">,</span> <span class="s2">"clipboard"</span><span class="p">,</span> <span class="s2">"-in"</span><span class="p">]</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">shutil</span><span class="p">.</span><span class="nf">which</span><span class="p">(</span><span class="s2">"xsel"</span><span class="p">)</span><span class="p">:</span>
+            <span class="n">cmds</span><span class="p">.</span><span class="nf">append</span><span class="p">(</span><span class="p">[</span><span class="s2">"xsel"</span><span class="p">,</span> <span class="s2">"--clipboard"</span><span class="p">,</span> <span class="s2">"--input"</span><span class="p">]</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">cmds</span>
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<p>One subtlety: on Linux the clipboard isn't a buffer you write into. The program that copied the text has to <em>stay alive</em> and hand it out when someone pastes. <code>wl-copy</code> and <code>xclip</code> fork into the background to do that. If one of them doesn't, <code>communicate()</code> times out while it's busy serving the selection, which is exactly what success looks like, so a timeout counts as copied.</p>
+
+<p>It also keeps a <code>.txt</code> next to the file. A transcript can take minutes to compute; a clipboard is gone the next time you copy something.</p>
+
+<h2>
+  <a name="reading-ocr-with-tesseract" href="#reading-ocr-with-tesseract">
+  </a>
+  Reading: OCR with Tesseract
+</h2>
+
+<p>Once "the text of this file" existed for audio, it was a small step to images. <a href="https://github.com/tesseract-ocr/tesseract" target="_blank" rel="noopener noreferrer">Tesseract</a> is the OCR engine every distro ships, so OCR became another backend with the same three outputs:</p>
+
+<ul>
+<li>
+<strong>TXT</strong> for images: the text in a file.</li>
+<li>
+<strong>Copy text</strong>: the same text on the clipboard. Screenshot an error message, right-click, paste it into a search box.</li>
+<li>
+<strong>OCR</strong>: a searchable PDF, the image with an invisible text layer on top, so you can search and select it.</li>
+</ul>
+
+<p><a href="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fsv2v4xcfml19a0q15cxp.png" class="article-body-image-wrapper"><img src="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fsv2v4xcfml19a0q15cxp.png" alt="A scanned invoice on the left; on the right, the text DotMorph read from it" loading="lazy" width="800" height="311"></a></p>
+
+<p>That invoice is a synthetic scan I generated: slightly rotated, blurred, with paper speckle. Tesseract read every line correctly.</p>
+
+<p>Scanned <strong>PDFs</strong> are harder, because Tesseract reads images, not PDFs. If <a href="https://github.com/ocrmypdf/OCRmyPDF" target="_blank" rel="noopener noreferrer">ocrmypdf</a> is installed, DotMorph hands the whole job to it: it keeps the original images, skips pages that already have text and does a better job overall. Without it, DotMorph does the same thing in three steps:<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight python"><code><span class="n">pages</span> <span class="o">=</span> <span class="nb">self</span><span class="p">.</span><span class="nf">_pages</span><span class="p">(</span><span class="n">src</span><span class="p">,</span> <span class="n">tmpdir</span><span class="p">,</span> <span class="n">job</span><span class="p">)</span>       <span class="c1"># pdftoppm -r 300 -gray: one PNG per page</span>
+<span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">page</span> <span class="k">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">pages</span><span class="p">)</span><span class="p">:</span>
+    <span class="nb">self</span><span class="p">.</span><span class="nf">_tesseract</span><span class="p">(</span><span class="n">page</span><span class="p">,</span> <span class="n">tmpdir</span> <span class="o">/</span> <span class="n">f</span><span class="s2">"ocr-{i:04d}"</span><span class="p">,</span> <span class="n">lang</span><span class="p">,</span> <span class="s2">"pdf"</span><span class="p">,</span> <span class="n">job</span><span class="p">)</span>   <span class="c1"># page -&gt; PDF + text</span>
+<span class="c1"># then Ghostscript merges the per-page PDFs back into one</span>
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<p>On the same invoice saved as a PDF, <code>pdftotext</code> found exactly 1 character before (a form feed) and all of the text after.</p>
+
+<h3>
+  <a name="which-language" href="#which-language">
+  </a>
+  Which language?
+</h3>
+
+<p>Tesseract needs a language pack per language, and guessing wrong gives garbage. DotMorph reads English plus your interface language, if its pack is installed; an Arabic desktop gets <code>eng+ara</code>. Ask for a language whose pack is missing and the error names the exact package, so the fix is one command:<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight plaintext"><code>no OCR language pack for ara: install tesseract-ocr-ara
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<p><code>--lang</code> takes the same ISO codes as everywhere else in DotMorph (<code>ar</code>, <code>de</code>, <code>pt-BR</code>), mapped to Tesseract's own names (<code>ara</code>, <code>deu</code>, <code>por</code>). Getting that mapping right for <code>pt-BR</code> and <code>ar+en</code> was one of the things a review of this release caught before it shipped.</p>
+
+<h2>
+  <a name="testing-a-feature-that-needs-a-142-mb-model" href="#testing-a-feature-that-needs-a-142-mb-model">
+  </a>
+  Testing a feature that needs a 142 MB model
+</h2>
+
+<p>CI can't download a speech model on every run, and the tests must not depend on how well a model hears. So the whisper tests use a <strong>fake <code>whisper-cli</code></strong>: a tiny Python script that checks its arguments, prints <code>progress = N%</code> lines on stderr and writes a known transcript. That tests everything DotMorph is responsible for (the ffmpeg step, the flags, <code>--lang</code>, progress, SRT and VTT, the clipboard, the safe file names) in milliseconds.</p>
+
+<p>OCR is different: Tesseract is small and in every distro, so CI installs it and the tests run the real thing on images drawn with Pillow, including a two-page scanned PDF that must come out searchable.</p>
+
+<h2>
+  <a name="whats-next" href="#whats-next">
+  </a>
+  What's next
+</h2>
+
+<p>Listening and reading were about what a file <em>says</em>. <strong>Part 6</strong> is about a much older question: why won't Discord take my video? It's about "Fit under 10 MB", where the interesting part turned out to be the math: a binary search on JPEG quality, the bitrate a video's length allows, and a Ghostscript setting that made PDFs <em>bigger</em>.</p>
+
+<p>DotMorph is free and open source: <a href="https://github.com/kareem2099/DotMorph" target="_blank" rel="noopener noreferrer">github.com/kareem2099/DotMorph</a>. Version 2.2 is on PyPI, as an AppImage, a .deb and on Arch.</p>
+
+
+  </article>
+  <div class="post-origin">
+    Originally published on <a href="https://dev.to/freerave/teaching-a-file-converter-to-listen-and-to-read-2mb3" target="_blank" rel="noopener noreferrer">dev.to</a>
+    · ❤ 1 · 💬 2
+    · <a href="https://dev.to/freerave/teaching-a-file-converter-to-listen-and-to-read-2mb3#comments" target="_blank" rel="noopener noreferrer">Join the discussion →</a>
+  </div>
+</main>
+<footer class="blog-foot"><a href="/">freerave.dev</a> · <a href="https://dev.to/freerave" target="_blank" rel="noopener noreferrer">dev.to/@freerave</a></footer>
+</body>
+</html>
