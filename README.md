@@ -6,7 +6,7 @@
 ![GitHub Stars](https://img.shields.io/badge/Tools-20%2B-00e5ff?style=flat-square&logo=data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTYiIGhlaWdodD0iMTYiIHZpZXdCb3g9IjAgMCAxNiAxNiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI4IiBjeT0iOCIgcj0iOCIgZmlsbD0iIzAwZTVmZiIvPjwvc3ZnPg==)
 ![VS Code Downloads](https://img.shields.io/badge/Downloads-30%2C605-39ff14?style=flat-square)
 ![License](https://img.shields.io/badge/License-MIT-blue?style=flat-square)
-![dev.to Followers](https://img.shields.io/badge/dev.to-4%2C069%20Followers-00e5ff?style=flat-square&logo=dev.to)
+![dev.to Followers](https://img.shields.io/badge/dev.to-4%2C125%20Followers-00e5ff?style=flat-square&logo=dev.to)
 
 ---
 
@@ -80,7 +80,7 @@ This portfolio website includes:
 - **Glitch Text Effect** — CSS-driven chromatic aberration on the title
 - **Interactive Terminal** — Full-featured terminal emulator with 20+ commands
 - **git push nightmare** ([`game.html`](game.html)) — Terminal game: fix a leaked `.env.bak` before the bill hits $5,000
-- **Growth Challenge Tracker** — Visual progress bars for November 2026 follower goals
+- **Growth Challenge Tracker** — Visual progress bars for December 2026 follower goals
 - **VS Code Extension Stats** — Download counts from VS Marketplace & Open VSX
 - **Blog** ([`/blog/`](https://freerave.dev/blog/)) — Every dev.to article mirrored as a static page, with the canonical link pointing back to dev.to; refreshed daily by `scripts/sync-blog.mjs`
 - **AMA Section** — Ask Me Anything with topic categorization
@@ -205,8 +205,8 @@ No build step, no dependencies, no frameworks. Just open and go.
 |--------|-------|
 | Tools Built | 20+ |
 | VS Code Downloads | 30,605+ |
-| dev.to Followers | 4,069 |
-| Posts Published | 100 |
+| dev.to Followers | 4,125 |
+| Posts Published | 118 |
 | License | MIT |
 
 ---
@@ -215,15 +215,15 @@ No build step, no dependencies, no frameworks. Just open and go.
 
 | Platform | Link | Followers |
 |----------|------|-----------|
-| dev.to | [@freerave](https://dev.to/freerave) | 4,069 |
-| LinkedIn | [freerave](https://www.linkedin.com/in/freerave/) | 772 |
+| dev.to | [@freerave](https://dev.to/freerave) | 4,125 |
+| LinkedIn | [freerave](https://www.linkedin.com/in/freerave/) | 827 |
 | GitHub | [kareem2099](https://github.com/kareem2099) | — |
-| TikTok | [@dotfreerave](https://www.tiktok.com/@dotfreerave) | 37 |
+| TikTok | [@dotfreerave](https://www.tiktok.com/@dotfreerave) | 38 |
 | YouTube | [@DotFreeRave](https://www.youtube.com/@DotFreeRave) | 30 |
-| X / Twitter | [@FreeRave2](https://x.com/FreeRave2) | 20 |
-| Bluesky | [freerave.bsky.social](https://bsky.app/profile/freerave.bsky.social) | 27 |
+| X / Twitter | [@FreeRave2](https://x.com/FreeRave2) | 18 |
+| Bluesky | [freerave.bsky.social](https://bsky.app/profile/freerave.bsky.social) | 33 |
 | Medium | [@freerave](https://medium.com/@freerave) | 8 |
-| Facebook | [FreeRave](https://www.facebook.com/profile.php?id=61582297589938) | 15 |
+| Facebook | [FreeRave](https://www.facebook.com/profile.php?id=61582297589938) | 14 |
 | Instagram | [@dotfreerave](https://www.instagram.com/dotfreerave/) | 7 |
 
 ---

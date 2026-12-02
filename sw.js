@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dotuniverse-v5';
+const CACHE_NAME = 'dotuniverse-v6';
 const ASSETS = [
   './',
   './index.html',
