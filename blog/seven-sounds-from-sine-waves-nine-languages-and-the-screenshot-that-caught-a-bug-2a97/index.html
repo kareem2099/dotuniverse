@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; media-src 'self' https:; frame-src https:; connect-src 'self';">
+<title>Seven sounds from sine waves, nine languages, and the screenshot that caught a bug — FreeRave</title>
+<meta name="description" content="Part 3 was about making DotMorph's wheel feel alive: GPU-drawn sectors, a particle burst when a...">
+<link rel="canonical" href="https://dev.to/freerave/seven-sounds-from-sine-waves-nine-languages-and-the-screenshot-that-caught-a-bug-2a97">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://dev.to/freerave/seven-sounds-from-sine-waves-nine-languages-and-the-screenshot-that-caught-a-bug-2a97">
+<meta property="og:title" content="Seven sounds from sine waves, nine languages, and the screenshot that caught a bug — FreeRave">
+<meta property="og:description" content="Part 3 was about making DotMorph's wheel feel alive: GPU-drawn sectors, a particle burst when a...">
+<meta property="og:image" content="https://media2.dev.to/dynamic/image/width=1200,height=627,fit=cover,gravity=auto,format=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fqp42ho1t2rer8slfthpw.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#00e5ff">
+<link rel="icon" type="image/svg+xml" href="/assets/icon.svg">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/blog/blog.css">
+</head>
+<body>
+<nav class="blog-nav">
+  <a href="/" class="blog-brand"><span>Free</span>Rave</a>
+  <a href="/blog/">// blog</a>
+</nav>
+<main class="post">
+  <img class="post-cover" src="https://media2.dev.to/dynamic/image/width=1000,height=420,fit=cover,gravity=auto,format=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fqp42ho1t2rer8slfthpw.png" alt="">
+  <h1 class="post-title">Seven sounds from sine waves, nine languages, and the screenshot that caught a bug</h1>
+  <div class="post-meta">
+    <time datetime="2026-11-30T13:02:16Z">30 November 2026</time> · 8 min read
+    <div class="post-tags"><span class="post-tag">#python</span><span class="post-tag">#qt</span><span class="post-tag">#linux</span><span class="post-tag">#i18n</span></div>
+  </div>
+  <article class="post-body">
+<p><a href="https://dev.to/freerave/making-a-file-converter-feel-alive-with-qml-5gl6">Part 3</a> was about making DotMorph's wheel <em>feel</em> alive: GPU-drawn sectors, a particle burst when a conversion succeeds, a shake when it fails. It was all silent. And it only spoke English and Arabic.</p>
+
+<p>This last part about DotMorph 2.2 is about giving it a voice: seven short sounds made from nothing but sine waves and noise, and seven new languages. It ends with a bug I only found because I needed a screenshot for this article.</p>
+
+<h2>
+  <a name="sounds-without-samples" href="#sounds-without-samples">
+  </a>
+  Sounds without samples
+</h2>
+
+<p>I didn't want to download sound packs and track their licences, so every sound is synthesized by a 140-line script in the repo, using only the standard library. Three building blocks are enough:<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight python"><code><span class="k">def</span> <span class="nf">env</span><span class="p">(</span><span class="n">t</span><span class="p">:</span> <span class="kt">float</span><span class="p">,</span> <span class="n">attack</span><span class="p">:</span> <span class="kt">float</span><span class="p">,</span> <span class="n">decay</span><span class="p">:</span> <span class="kt">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kt">float</span><span class="p">:</span>
+    <span class="s2">"""Fast attack, exponential decay."""</span>
+    <span class="k">return</span> <span class="p">(</span><span class="n">t</span> <span class="o">/</span> <span class="n">attack</span> <span class="k">if</span> <span class="n">t</span> <span class="o">&lt;</span> <span class="n">attack</span> <span class="k">else</span> <span class="mf">1.0</span><span class="p">)</span> <span class="o">*</span> <span class="n">math</span><span class="p">.</span><span class="nf">exp</span><span class="p">(</span><span class="o">-</span><span class="nb">max</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">t</span> <span class="o">-</span> <span class="n">attack</span><span class="p">)</span> <span class="o">/</span> <span class="n">decay</span><span class="p">)</span>
+
+
+<span class="k">def</span> <span class="nf">tone</span><span class="p">(</span><span class="n">seconds</span><span class="p">,</span> <span class="n">freq</span><span class="p">,</span> <span class="n">decay</span><span class="p">,</span> <span class="n">partials</span><span class="o">=</span><span class="p">(</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)</span><span class="p">,</span><span class="p">)</span><span class="p">,</span> <span class="n">attack</span><span class="o">=</span><span class="mf">0.004</span><span class="p">)</span><span class="p">:</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="nf">samples</span><span class="p">(</span><span class="n">seconds</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">i</span> <span class="k">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">out</span><span class="p">)</span><span class="p">)</span><span class="p">:</span>
+        <span class="n">t</span> <span class="o">=</span> <span class="n">i</span> <span class="o">/</span> <span class="no">RATE</span>
+        <span class="n">out</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="nf">env</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="n">attack</span><span class="p">,</span> <span class="n">decay</span><span class="p">)</span> <span class="o">*</span> <span class="nb">sum</span><span class="p">(</span><span class="n">a</span> <span class="o">*</span> <span class="n">math</span><span class="p">.</span><span class="nf">sin</span><span class="p">(</span><span class="mi">2</span> <span class="o">*</span> <span class="n">math</span><span class="p">.</span><span class="n">pi</span> <span class="o">*</span> <span class="n">freq</span> <span class="o">*</span> <span class="n">k</span> <span class="o">*</span> <span class="n">t</span><span class="p">)</span>
+                                             <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">a</span> <span class="k">in</span> <span class="n">partials</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">out</span>
+
+
+<span class="k">def</span> <span class="nf">swoosh</span><span class="p">(</span><span class="n">seconds</span><span class="p">,</span> <span class="n">f0</span><span class="p">,</span> <span class="n">f1</span><span class="p">,</span> <span class="n">rising</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span><span class="p">:</span>
+    <span class="s2">"""Band of noise whose brightness sweeps f0 -&gt; f1, with a soft bell-shaped envelope."""</span>
+    <span class="n">out</span><span class="p">,</span> <span class="n">lp</span><span class="p">,</span> <span class="n">hp</span> <span class="o">=</span> <span class="nf">samples</span><span class="p">(</span><span class="n">seconds</span><span class="p">)</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span>
+    <span class="k">for</span> <span class="n">i</span> <span class="k">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">out</span><span class="p">)</span><span class="p">)</span><span class="p">:</span>
+        <span class="n">x</span> <span class="o">=</span> <span class="n">i</span> <span class="o">/</span> <span class="nb">len</span><span class="p">(</span><span class="n">out</span><span class="p">)</span>
+        <span class="n">cutoff</span> <span class="o">=</span> <span class="n">f0</span> <span class="o">+</span> <span class="p">(</span><span class="n">f1</span> <span class="o">-</span> <span class="n">f0</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="n">x</span> <span class="k">if</span> <span class="n">rising</span> <span class="k">else</span> <span class="mi">1</span> <span class="o">-</span> <span class="n">x</span><span class="p">)</span>
+        <span class="n">a</span> <span class="o">=</span> <span class="mi">1</span> <span class="o">-</span> <span class="n">math</span><span class="p">.</span><span class="nf">exp</span><span class="p">(</span><span class="o">-</span><span class="mi">2</span> <span class="o">*</span> <span class="n">math</span><span class="p">.</span><span class="n">pi</span> <span class="o">*</span> <span class="n">cutoff</span> <span class="o">/</span> <span class="no">RATE</span><span class="p">)</span>
+        <span class="n">lp</span> <span class="o">+=</span> <span class="n">a</span> <span class="o">*</span> <span class="p">(</span><span class="n">rng</span><span class="p">.</span><span class="nf">uniform</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span> <span class="o">-</span> <span class="n">lp</span><span class="p">)</span>   <span class="c1"># one-pole low-pass: how "bright" the noise is</span>
+        <span class="n">hp</span> <span class="o">+=</span> <span class="mf">0.02</span> <span class="o">*</span> <span class="p">(</span><span class="n">lp</span> <span class="o">-</span> <span class="n">hp</span><span class="p">)</span>                <span class="c1"># remove the rumble</span>
+        <span class="n">out</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">lp</span> <span class="o">-</span> <span class="n">hp</span><span class="p">)</span> <span class="o">*</span> <span class="n">math</span><span class="p">.</span><span class="nf">sin</span><span class="p">(</span><span class="n">math</span><span class="p">.</span><span class="n">pi</span> <span class="o">*</span> <span class="n">x</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span>
+    <span class="k">return</span> <span class="n">out</span>
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<p>A <strong>tone</strong> is a sine with an envelope; extra partials at non-integer ratios (2.76, 5.4) make it ring like a small bell instead of beeping. A <strong>swoosh</strong> is white noise through a low-pass filter whose cutoff slides up or down: rising sounds like something opening, falling like something folding away.</p>
+
+<p>The rest is composition. The <em>done</em> chime is two bell tones a fifth apart (C6, then G6 90 ms later) plus a few tiny high "sparkles" for the particle burst. The <em>failed</em> thud is a low sine whose pitch drops from 150 to 80 Hz in a quarter of a second. The <em>dock</em> snap is a fast downward zip into a 95 Hz bump, like a magnet.</p>
+
+<p><a href="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fyai2qxo1y70qyyg28kh9.png" class="article-body-image-wrapper"><img src="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fyai2qxo1y70qyyg28kh9.png" alt="The waveforms of DotMorph's seven sounds, from bloom to tick, on the same time scale" loading="lazy" width="800" height="514"></a></p>
+
+<p>The script writes WAV with the <code>wave</code> module, and ffmpeg encodes them to Ogg Vorbis. All seven together are <strong>48 KB</strong>, and the longest is 0.7 seconds. <code>python packaging/sounds.py</code> regenerates them byte for byte, because the noise generator is seeded.</p>
+
+<h2>
+  <a name="playing-a-sound-without-qt-multimedia" href="#playing-a-sound-without-qt-multimedia">
+  </a>
+  Playing a sound without Qt Multimedia
+</h2>
+
+<p>The obvious way to play a sound from a Qt app is Qt Multimedia. But it isn't in PySide6-Essentials, which DotMorph depends on. It's in PySide6-Addons, which is hundreds of megabytes and brings its own FFmpeg. That's a lot for seven sounds under a second long.</p>
+
+<p>Every Linux desktop already has a library for exactly this: <strong>libcanberra</strong>, the event-sound library GNOME uses for its own clicks and alerts. DotMorph already loads librsvg over <code>ctypes</code> (see <a href="https://dev.to/freerave/8-backends-one-engine-and-the-svg-bug-that-started-it-all-3ooo">part 2</a>), so this is the same trick:<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight python"><code><span class="k">def</span> <span class="nf">play</span><span class="p">(</span><span class="nb">self</span><span class="p">,</span> <span class="n">path</span><span class="p">:</span> <span class="nc">Path</span><span class="p">,</span> <span class="n">volume_db</span><span class="p">:</span> <span class="kt">float</span><span class="p">,</span> <span class="n">event</span><span class="p">:</span> <span class="kt">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kt">bool</span><span class="p">:</span>
+    <span class="n">code</span> <span class="o">=</span> <span class="nb">self</span><span class="p">.</span><span class="n">lib</span><span class="p">.</span><span class="nf">ca_context_play</span><span class="p">(</span>
+        <span class="nb">self</span><span class="p">.</span><span class="n">ctx</span><span class="p">,</span> <span class="n">ctypes</span><span class="p">.</span><span class="nf">c_uint32</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="p">,</span>
+        <span class="n">b</span><span class="s2">"media.filename"</span><span class="p">,</span> <span class="n">os</span><span class="p">.</span><span class="nf">fsencode</span><span class="p">(</span><span class="n">path</span><span class="p">)</span><span class="p">,</span>
+        <span class="n">b</span><span class="s2">"event.id"</span><span class="p">,</span> <span class="n">f</span><span class="s2">"dotmorph-{event}"</span><span class="p">.</span><span class="nf">encode</span><span class="p">(</span><span class="p">)</span><span class="p">,</span>
+        <span class="n">b</span><span class="s2">"media.role"</span><span class="p">,</span> <span class="n">b</span><span class="s2">"event"</span><span class="p">,</span>
+        <span class="n">b</span><span class="s2">"canberra.volume"</span><span class="p">,</span> <span class="n">f</span><span class="s2">"{volume_db:.1f}"</span><span class="p">.</span><span class="nf">encode</span><span class="p">(</span><span class="p">)</span><span class="p">,</span>
+        <span class="n">b</span><span class="s2">"canberra.cache-control"</span><span class="p">,</span> <span class="n">b</span><span class="s2">"volatile"</span><span class="p">,</span>
+        <span class="kc">None</span><span class="p">)</span>                       <span class="c1"># the property list ends with NULL</span>
+    <span class="k">return</span> <span class="n">code</span> <span class="o">==</span> <span class="mi">0</span>
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<p><code>ca_context_play()</code> is variadic: key, value, key, value, ending with <code>NULL</code>. Forget the <code>None</code> at the end and libcanberra reads whatever comes next on the stack. The test fake checks for it.</p>
+
+<p><code>media.role = event</code> matters more than it looks: it tells PipeWire or PulseAudio that this is an alert sound, so your desktop's <em>alert volume</em> applies, not the music volume. The volume slider in DotMorph's settings is a percentage converted to decibels (<code>20 × log10(volume / 100)</code>; 50% is −6 dB).</p>
+
+<p>If libcanberra isn't there, DotMorph falls back to <code>pw-play</code>, then <code>paplay</code>, run in the background. If none of them exist, nothing plays. A sound must never break the wheel, so the whole <code>play()</code> is wrapped to return <code>None</code> on any error.</p>
+
+<h2>
+  <a name="sounds-you-can-turn-off" href="#sounds-you-can-turn-off">
+  </a>
+  Sounds you can turn off
+</h2>
+
+<p>UI sounds are easy to get wrong, so most of the code is about <em>not</em> playing:</p>
+
+<p><a href="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2F9dsksn9gp25ia7funyvl.png" class="article-body-image-wrapper"><img src="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2F9dsksn9gp25ia7funyvl.png" alt="The Sounds card in DotMorph's settings: on/off, volume, a test button and hover ticks" loading="lazy" width="710" height="224"></a></p>
+
+<ul>
+<li>
+<strong>Settings → Sounds</strong>: on/off, volume and a <em>Play test</em> button.</li>
+<li>
+<strong>Hover ticks are off by default.</strong> A tick on every sector you pass over is fun for a minute and tiring after that. When you turn them on, they're rate-limited to one every 60 ms.</li>
+<li>
+<strong><code>--mute</code></strong> silences one run of the wheel; <strong><code>DOTMORPH_SOUND=0</code></strong> silences all of them.</li>
+<li>
+<strong>GNOME's "event sounds" switch</strong> is respected. Plain libcanberra doesn't read it (only its GTK module does), so DotMorph asks <code>gsettings</code> itself, and re-checks every 30 seconds so the background daemon notices when you change it.</li>
+<li>The half wheel that slides out of the edge dock <strong>opens silently</strong>. It opens whenever the pointer brushes the screen edge, and a swoosh every time would get old fast.</li>
+</ul>
+
+<p>In QML, every state change calls one function, which does nothing where there's no sound object (in the settings window, or in tests):<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight qml"><code><span class="kd">function</span> <span class="nf">sfx</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="p">{</span>
+    <span class="k">if</span> <span class="p">(</span><span class="k">typeof</span> <span class="n">sound</span> <span class="o">!==</span> <span class="s2">"undefined"</span> <span class="o">&amp;&amp;</span> <span class="n">sound</span><span class="p">)</span> <span class="n">sound</span><span class="p">.</span><span class="nf">play</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+<span class="p">}</span>
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<p>A QML test loads the real wheel with a recording <code>sound</code> object, picks WebP for a PNG, waits for the real conversion and asserts it heard exactly <code>["click", "chime"]</code>, then <code>thud</code> on failure and <code>cancel</code> on cancel. Nothing plays on the test machine.</p>
+
+<h2>
+  <a name="nine-languages-one-json-file-each" href="#nine-languages-one-json-file-each">
+  </a>
+  Nine languages, one JSON file each
+</h2>
+
+<p>DotMorph 2.0 spoke English and Arabic, with the Arabic strings in a Python dict. 2.2 adds German, Spanish, French, Italian, Brazilian Portuguese, Russian and Turkish, so the strings moved to one JSON file per language in <code>src/dotmorph/locales/</code>, with the English text as the key. Anyone can now fix a translation without touching Python.</p>
+
+<p>Text with a number in it has plural forms instead of one string. I wrote about <a href="https://dev.to/freerave/building-dotscramble-part-4-a-new-ui-in-one-stylesheet-7-languages-with-real-plurals-and-the-4618">CLDR plural rules in DotScramble</a>, so here's just the Arabic entry for "%1 files", which uses all six forms:<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight json"><code><span class="nl">"%1 files"</span><span class="p">:</span> <span class="p">{</span><span class="nl">"zero"</span><span class="p">:</span> <span class="s2">"لا ملفات"</span><span class="p">,</span> <span class="nl">"one"</span><span class="p">:</span> <span class="s2">"ملف واحد"</span><span class="p">,</span> <span class="nl">"two"</span><span class="p">:</span> <span class="s2">"ملفان"</span><span class="p">,</span>
+             <span class="nl">"few"</span><span class="p">:</span> <span class="s2">"%1 ملفات"</span><span class="p">,</span> <span class="nl">"many"</span><span class="p">:</span> <span class="s2">"%1 ملفًا"</span><span class="p">,</span> <span class="nl">"other"</span><span class="p">:</span> <span class="s2">"%1 ملف"</span><span class="p">}</span>
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<p>That's "no files", "one file", "two files" (a dual form, without the number), "3–10 files", "11–99 files" and "100 files". Russian needs <code>one</code> / <code>few</code> / <code>many</code>, French counts 0 as singular. Python picks the form with <code>trn("%1 files", n)</code>; QML asks Python for the form through a slot, <code>i18n.plural(n)</code>, so the rules live in one place.</p>
+
+<p>The launcher and the software-store listing are translated from the same files: the <code>.desktop</code> entry gets a <code>Comment[de]=</code>, <code>Comment[ru]=</code>… line per language, and the AppStream metainfo a <code>&lt;summary xml:lang="…"&gt;</code> per language, both generated at build time and checked with <code>desktop-file-validate</code> and <code>appstreamcli validate</code>.</p>
+
+<h2>
+  <a name="long-words-in-a-round-menu" href="#long-words-in-a-round-menu">
+  </a>
+  Long words in a round menu
+</h2>
+
+<p>A settings window can wrap text. A ring sector can't: a label that's too wide runs into the next sector. German "Komprimieren" is twice as long as "Compress", and Russian is longer still. So each sector computes how much room a horizontal label has at its position, and shrinks the font if the text is wider. A test opened the real wheel in all nine languages and compared every label's width with that room. Green.</p>
+
+<p>Then I rendered the wheel in nine languages for this article:</p>
+
+<p><a href="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Few0p0p8eesttpq5yrz97.png" class="article-body-image-wrapper"><img src="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Few0p0p8eesttpq5yrz97.png" alt="The wheel's Tools fan in all nine languages; every label fits inside its sector" loading="lazy" width="800" height="850"></a></p>
+
+<p>That's the fixed version. In the first render, three of the nine were wrong: the Spanish category name read "<strong>erramientas</strong>", Portuguese "<strong>erramentas</strong>", Russian "<strong>нструменты</strong>". The first letter was cut off.</p>
+
+<p>Three things the room formula didn't know caused it:</p>
+
+<ol>
+<li>
+<strong>The label isn't in the middle of the sector.</strong> A category sector stacks an icon, the name and "9 options", so the name sits off-centre, where the ring is narrower.</li>
+<li>
+<strong>Hover moves and grows it.</strong> The hovered sector slides 7 px outward, and its label grew 14%.</li>
+<li>
+<strong>The open fan sits just outside the inner ring and is drawn on top.</strong> So any part of a name that crossed the ring's edge disappeared under the fan.</li>
+</ol>
+
+<p>And the test passed because it checked the label against <strong>the same formula</strong>. It could never disagree with it.</p>
+
+<p>So the test changed first. It now measures real geometry: for every label in every language, it maps both ends of the text into the wheel's coordinates, with the hover applied, and checks that they're inside the sector's own ring and between its edges:<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight python"><code><span class="k">for</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span> <span class="k">in</span> <span class="p">(</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">h</span> <span class="o">/</span> <span class="mi">2</span><span class="p">)</span><span class="p">,</span> <span class="p">(</span><span class="n">w</span><span class="p">,</span> <span class="n">h</span> <span class="o">/</span> <span class="mi">2</span><span class="p">)</span><span class="p">)</span><span class="p">:</span>        <span class="c1"># left and right ends of the text</span>
+    <span class="n">p</span> <span class="o">=</span> <span class="n">text</span><span class="p">.</span><span class="nf">mapToItem</span><span class="p">(</span><span class="n">wheel</span><span class="p">,</span> <span class="nc">QPointF</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">)</span><span class="p">)</span>
+    <span class="n">dx</span><span class="p">,</span> <span class="n">dy</span> <span class="o">=</span> <span class="n">p</span><span class="p">.</span><span class="nf">x</span><span class="p">(</span><span class="p">)</span> <span class="o">-</span> <span class="n">cx</span><span class="p">,</span> <span class="n">p</span><span class="p">.</span><span class="nf">y</span><span class="p">(</span><span class="p">)</span> <span class="o">-</span> <span class="n">cy</span>
+    <span class="n">r</span> <span class="o">=</span> <span class="n">math</span><span class="p">.</span><span class="nf">hypot</span><span class="p">(</span><span class="n">dx</span><span class="p">,</span> <span class="n">dy</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">lo</span> <span class="o">&lt;=</span> <span class="n">r</span> <span class="o">&lt;=</span> <span class="n">hi</span><span class="p">:</span>
+        <span class="n">problem</span> <span class="o">=</span> <span class="n">f</span><span class="s2">"leaves the ring (r={r:.0f}, ring {r0:.0f}-{r1:.0f})"</span>
+    <span class="n">angle</span> <span class="o">=</span> <span class="n">math</span><span class="p">.</span><span class="nf">degrees</span><span class="p">(</span><span class="n">math</span><span class="p">.</span><span class="nf">atan2</span><span class="p">(</span><span class="n">dx</span><span class="p">,</span> <span class="o">-</span><span class="n">dy</span><span class="p">)</span><span class="p">)</span> <span class="o">%</span> <span class="mi">360</span>
+    <span class="p">.</span><span class="p">.</span><span class="p">.</span>                                       <span class="c1"># and inside the sector's angles</span>
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<p>Run against the 2.2.0 wheel, it fails in six of the nine languages: German, Spanish, French, Italian, Portuguese and Russian, every one with a word long enough. English, Arabic and Turkish pass.</p>
+
+<p>The first version of <em>this</em> test had a bug of its own, and CI found it. The rings lean a few pixels toward the mouse pointer (a small parallax effect from part 3), and the labels lean with them, so a user never sees a difference. But the test took the ring's centre from the sector without that lean, while it measured the labels with it. Under a test runner the pointer sits at (0, 0), so every label looked about 4 px off toward the top-left corner. The fix was to map the centre through the same transforms as the labels:<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight python"><code><span class="n">c</span> <span class="o">=</span> <span class="n">sector</span><span class="p">.</span><span class="nf">parentItem</span><span class="p">(</span><span class="p">)</span><span class="p">.</span><span class="nf">mapToItem</span><span class="p">(</span>
+    <span class="n">wheel</span><span class="p">,</span> <span class="nc">QPointF</span><span class="p">(</span><span class="n">sector</span><span class="p">.</span><span class="nb">property</span><span class="p">(</span><span class="s2">"cx"</span><span class="p">)</span><span class="p">,</span> <span class="n">sector</span><span class="p">.</span><span class="nb">property</span><span class="p">(</span><span class="s2">"cy"</span><span class="p">)</span><span class="p">)</span><span class="p">)</span>
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<p>Then the fix for the wheel: instead of a formula, each line of text gets its room by binary search on its real position, at rest and hovered:<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight qml"><code><span class="kd">function</span> <span class="nf">roomAt</span><span class="p">(</span><span class="n">dy</span><span class="p">)</span> <span class="p">{</span>
+    <span class="kd">var</span> <span class="n">lo</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span> <span class="n">hi</span> <span class="o">=</span> <span class="mi">600</span>
+    <span class="k">for</span> <span class="p">(</span><span class="kd">var</span> <span class="n">i</span> <span class="o">=</span> <span class="mi">0</span><span class="p">;</span> <span class="n">i</span> <span class="o">&lt;</span> <span class="mi">18</span><span class="p">;</span> <span class="n">i</span><span class="o">++</span><span class="p">)</span> <span class="p">{</span>
+        <span class="kd">var</span> <span class="n">w</span> <span class="o">=</span> <span class="p">(</span><span class="n">lo</span> <span class="o">+</span> <span class="n">hi</span><span class="p">)</span> <span class="o">/</span> <span class="mi">2</span><span class="p">,</span> <span class="n">ok</span> <span class="o">=</span> <span class="kc">true</span>
+        <span class="k">for</span> <span class="p">(</span><span class="kd">var</span> <span class="n">lift</span> <span class="o">=</span> <span class="mi">0</span><span class="p">;</span> <span class="n">lift</span> <span class="o">&lt;=</span> <span class="mi">1</span> <span class="o">&amp;&amp;</span> <span class="n">ok</span><span class="p">;</span> <span class="n">lift</span><span class="o">++</span><span class="p">)</span> <span class="p">{</span>
+            <span class="kd">var</span> <span class="n">rr</span> <span class="o">=</span> <span class="n">s</span><span class="p">.</span><span class="n">rMid</span> <span class="o">+</span> <span class="mi">7</span> <span class="o">*</span> <span class="n">lift</span><span class="p">,</span> <span class="n">grow</span> <span class="o">=</span> <span class="mi">1</span> <span class="o">+</span> <span class="n">s</span><span class="p">.</span><span class="n">popGrow</span> <span class="o">*</span> <span class="n">lift</span>
+            <span class="n">ok</span> <span class="o">=</span> <span class="n">s</span><span class="p">.</span><span class="nf">lineFits</span><span class="p">(</span><span class="n">rr</span> <span class="o">*</span> <span class="nb">Math</span><span class="p">.</span><span class="nf">cos</span><span class="p">(</span><span class="n">s</span><span class="p">.</span><span class="n">midRad</span><span class="p">)</span><span class="p">,</span> <span class="n">rr</span> <span class="o">*</span> <span class="nb">Math</span><span class="p">.</span><span class="nf">sin</span><span class="p">(</span><span class="n">s</span><span class="p">.</span><span class="n">midRad</span><span class="p">)</span> <span class="o">+</span> <span class="n">dy</span> <span class="o">*</span> <span class="n">grow</span><span class="p">,</span>
+                            <span class="n">w</span> <span class="o">*</span> <span class="n">grow</span> <span class="o">/</span> <span class="mi">2</span><span class="p">)</span>
+        <span class="p">}</span>
+        <span class="k">if</span> <span class="p">(</span><span class="n">ok</span><span class="p">)</span> <span class="n">lo</span> <span class="o">=</span> <span class="n">w</span><span class="p">;</span> <span class="k">else</span> <span class="n">hi</span> <span class="o">=</span> <span class="n">w</span>
+    <span class="p">}</span>
+    <span class="k">return</span> <span class="n">lo</span> <span class="o">-</span> <span class="mi">1</span>
+<span class="p">}</span>
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<p><code>lineFits()</code> checks five points along the line against both ring edges and both sector edges. The inner ring's names also stopped growing on hover: the colour and the lift already show which category is open, and the growth was what pushed them under the fan.</p>
+
+<p>That left a few labels shrinking to 8 px, too small to read. For those, the honest fix was the translation, not the code: Russian "Инструменты" (tools) became "Утилиты", the shorter word Russian software commonly uses, and "Объединить PDF" became "Склеить PDF". Real localizers do this all the time; a translation that doesn't fit isn't a good translation.</p>
+
+<p>The fix is in DotMorph 2.2.1. The lesson I'm keeping: <strong>a test that checks code against its own formula only proves the formula agrees with itself.</strong> Check the thing the user sees.</p>
+
+<h2>
+  <a name="thanks" href="#thanks">
+  </a>
+  Thanks
+</h2>
+
+<p>DotMorph 2.2 started from one GitHub issue asking for transcription, and grew into sounds, nine languages, OCR and size targets. If you use DotMorph in a language it doesn't speak yet, adding one is a JSON file and a pull request: CONTRIBUTING explains the plural forms, and the tests will tell you if a word doesn't fit the wheel.</p>
+
+<p>DotMorph is free and open source: <a href="https://github.com/kareem2099/DotMorph" target="_blank" rel="noopener noreferrer">github.com/kareem2099/DotMorph</a>. It's on PyPI (<code>pipx install 'dotmorph[gui]'</code>), as an AppImage, a .deb, and on Arch.</p>
+
+
+  </article>
+  <div class="post-origin">
+    Originally published on <a href="https://dev.to/freerave/seven-sounds-from-sine-waves-nine-languages-and-the-screenshot-that-caught-a-bug-2a97" target="_blank" rel="noopener noreferrer">dev.to</a>
+    · ❤ 0 · 💬 0
+    · <a href="https://dev.to/freerave/seven-sounds-from-sine-waves-nine-languages-and-the-screenshot-that-caught-a-bug-2a97#comments" target="_blank" rel="noopener noreferrer">Join the discussion →</a>
+  </div>
+</main>
+<footer class="blog-foot"><a href="/">freerave.dev</a> · <a href="https://dev.to/freerave" target="_blank" rel="noopener noreferrer">dev.to/@freerave</a></footer>
+</body>
+</html>
