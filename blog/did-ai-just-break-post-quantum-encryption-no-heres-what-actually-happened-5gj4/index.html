@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; media-src 'self' https:; frame-src https:; connect-src 'self';">
+<title>Did AI just break post-quantum encryption? No. Here's what actually happened — FreeRave</title>
+<meta name="description" content="If you spent any time on social media this week, you probably saw some version of &quot;AI just broke...">
+<link rel="canonical" href="https://dev.to/freerave/did-ai-just-break-post-quantum-encryption-no-heres-what-actually-happened-5gj4">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://dev.to/freerave/did-ai-just-break-post-quantum-encryption-no-heres-what-actually-happened-5gj4">
+<meta property="og:title" content="Did AI just break post-quantum encryption? No. Here's what actually happened — FreeRave">
+<meta property="og:description" content="If you spent any time on social media this week, you probably saw some version of &quot;AI just broke...">
+<meta property="og:image" content="https://media2.dev.to/dynamic/image/width=1200,height=627,fit=cover,gravity=auto,format=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2F0mgf674hlkqsw6n1hpj8.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#00e5ff">
+<link rel="icon" type="image/svg+xml" href="/assets/icon.svg">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/blog/blog.css">
+</head>
+<body>
+<nav class="blog-nav">
+  <a href="/" class="blog-brand"><span>Free</span>Rave</a>
+  <a href="/blog/">// blog</a>
+</nav>
+<main class="post">
+  <img class="post-cover" src="https://media2.dev.to/dynamic/image/width=1000,height=420,fit=cover,gravity=auto,format=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2F0mgf674hlkqsw6n1hpj8.png" alt="">
+  <h1 class="post-title">Did AI just break post-quantum encryption? No. Here's what actually happened</h1>
+  <div class="post-meta">
+    <time datetime="2026-12-03T10:02:45Z">3 December 2026</time> · 8 min read
+    <div class="post-tags"><span class="post-tag">#security</span><span class="post-tag">#cryptography</span><span class="post-tag">#quantum</span><span class="post-tag">#ssh</span></div>
+  </div>
+  <article class="post-body">
+<p>If you spent any time on social media this week, you probably saw some version of "AI just broke encryption" or "RSA is dead." Big claims, lots of fire emojis, very few links.</p>
+
+<p>So I read the actual coverage and the expert responses. Here's the calm version: what happened, what it means, and the one thing worth doing about it, which takes about ten seconds.</p>
+
+<p><strong>TL;DR</strong></p>
+
+<ul>
+<li>An AI lab published theoretical research on the math behind post-quantum encryption. Nothing you use today got broken.</li>
+<li>RSA was <strong>not</strong> cracked. That rumor was wrong.</li>
+<li>The real takeaway is the opposite of panic: keep moving to post-quantum crypto, and you're probably already using it.</li>
+</ul>
+
+<blockquote>
+<p><strong>Update, Dec 4:</strong> Cloudflare moved its post-quantum deadline up to 2027, Coinbase declared a "Code Red," and the market had a rough day. See <a href="#what-happened-next-updated-dec-4">What happened next</a>.</p>
+</blockquote>
+
+<p><a href="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Foyh1ha8l6dg7jy8eeeiu.png" class="article-body-image-wrapper"><img src="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Foyh1ha8l6dg7jy8eeeiu.png" alt="The viral take vs. what actually happened" loading="lazy" width="799" height="373"></a></p>
+
+<h2>
+  <a name="what-actually-happened" href="#what-actually-happened">
+  </a>
+  What actually happened
+</h2>
+
+<p>On December 1, Anthropic published four theoretical papers on lattice cryptography. They found the results using unreleased Claude models.</p>
+
+<p>Lattices are the math behind <strong>ML-KEM</strong> (key exchange) and <strong>ML-DSA</strong> (signatures), the post-quantum standards NIST finalized in 2024. They're designed to stay secure even against a future quantum computer.</p>
+
+<p>One of the papers describes a quantum algorithm that attacks the problems behind both standards faster than previously known methods. The catch is that it only wins at key sizes far larger than anyone uses. At real-world sizes, Anthropic says it is "still dramatically slower than the methods that already exist." They also tested whether it could be turned into a practical threat to deployed systems, and it couldn't.</p>
+
+<p>Anthropic's own conclusion was modest. The results don't have practical consequences for today's systems, but they "lower our long-term confidence in structured lattices."</p>
+
+<h2>
+  <a name="how-serious-is-it-really" href="#how-serious-is-it-really">
+  </a>
+  How serious is it, really?
+</h2>
+
+<p>A new group of 21 cryptographers, the Cryptography Incident Review Group (CIRG), reviewed the work. Their summary: the attack needs vastly more computation than the best known attacks, at a scale they called "galactic."</p>
+
+<p>Scott Aaronson gave four reasons it isn't an imminent danger:</p>
+
+<ol>
+<li>It needs a large-scale quantum computer, which doesn't exist yet.</li>
+<li>The constant factors are enormous.</li>
+<li>The cost still grows exponentially with the size of the lattice.</li>
+<li>These schemes usually aren't deployed alone (more on that below).</li>
+</ol>
+
+<p>His verdict: a major development in cryptanalysis, not an imminent danger to current encryption.</p>
+
+<h2>
+  <a name="so-where-did-the-panic-come-from" href="#so-where-did-the-panic-come-from">
+  </a>
+  So where did the panic come from?
+</h2>
+
+<p>From the week before the announcement. Results were shared privately with experts on November 16, which is normal responsible disclosure. But word got out, and for days the internet filled the gap with guesses, including the claim that an AI had cracked 2048-bit RSA. It hadn't. The papers aren't about RSA at all.</p>
+
+<p>Some cryptographers criticized how the announcement was handled. Not the math, the silence while rumors spread. That criticism is fair. "Something big happened, details later" is a perfect recipe for a viral thread.</p>
+
+<p>Then, on December 2, Amazon, Anthropic, Apple, Cloudflare, Google, Microsoft, OpenAI and Oracle published a joint statement backing the U.S. government's guidance: move to NIST's post-quantum standards and accelerate the migration "as soon as possible."</p>
+
+<p><a href="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fiieo11zljwgqybxwnama.png" class="article-body-image-wrapper"><img src="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fiieo11zljwgqybxwnama.png" alt="Joint statement from Amazon, Anthropic, Apple, Cloudflare, Google, Microsoft, OpenAI and Oracle on the transition to post-quantum cryptography" loading="lazy" width="594" height="648"></a></p>
+
+<p>To some people, that sounded like confirmation that everything was broken.</p>
+
+<p>It's actually the opposite.</p>
+
+<h2>
+  <a name="and-what-about-bitcoin" href="#and-what-about-bitcoin">
+  </a>
+  And what about Bitcoin?
+</h2>
+
+<p>The same day, Bitcoin fell about 5–6% to around $56,000, close to a two-year low, and headlines tied the drop to "quantum fears."</p>
+
+<p>Here's the thing: <strong>this research has nothing to do with Bitcoin's cryptography.</strong> Bitcoin signs transactions with elliptic curves (secp256k1, using ECDSA and Schnorr signatures), not lattices. A theoretical attack on ML-KEM and ML-DSA doesn't touch a single Bitcoin wallet.</p>
+
+<p>The quantum risk to Bitcoin is real, but it's the <em>old</em> one. A large enough quantum computer running Shor's algorithm could recover private keys from exposed public keys. That has been known for decades, and nothing announced this week made that machine any closer.</p>
+
+<p>What probably moved the price was the <em>mood</em>: big tech companies and the NSA all saying "quantum" and "urgent" in the same news cycle. Markets react to headlines, not to papers. Correlation isn't causation, and a market already near a two-year low didn't need much of a push.</p>
+
+<p>If anything, the real lesson for crypto is the same as for everyone else: plan the migration to post-quantum signatures calmly and early, before you're forced to.</p>
+
+<p><em>(Not financial advice. I'm talking about cryptography, not prices.)</em></p>
+
+<h2>
+  <a name="wait-pqc-is-weaker-than-we-thought-so-move-to-pqc" href="#wait-pqc-is-weaker-than-we-thought-so-move-to-pqc">
+  </a>
+  Wait, "PQC is weaker than we thought, so move to PQC"?
+</h2>
+
+<p>It sounds contradictory, but it isn't. There are two different timelines:</p>
+
+<ul>
+<li>
+<strong>RSA and elliptic curves</strong> (what most of the internet used until recently) are known to fall to a big enough quantum computer. Attackers can record encrypted traffic today and decrypt it later. This is called <em>harvest now, decrypt later</em>.</li>
+<li>
+<strong>Post-quantum schemes</strong> just got a theoretical dent that needs a galactic-scale quantum machine.</li>
+</ul>
+
+<p>Even after this research, PQC is still far stronger than what it replaces. The CIRG put it plainly: waiting leaves your systems breakable with far fewer quantum resources than this new attack requires.</p>
+
+<p>What the research does change is <em>how</em> we migrate. The CIRG recommends:</p>
+
+<ul>
+<li>
+<strong>Combine schemes built on different math (hybrid).</strong> For example, X25519 + ML-KEM. An attacker has to break both.</li>
+<li>
+<strong>Use the highest security level</strong> your application supports.</li>
+<li>
+<strong>Build for crypto agility,</strong> so swapping an algorithm is a config change, not a rewrite.</li>
+</ul>
+
+<p>They also asked NIST to standardize more schemes based on diverse designs.</p>
+
+<h2>
+  <a name="do-i-need-to-buy-a-quantum-computer" href="#do-i-need-to-buy-a-quantum-computer">
+  </a>
+  "Do I need to buy a quantum computer?"
+</h2>
+
+<p>No, and this is the most common misunderstanding I've seen.</p>
+
+<p><a href="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Ft0idrsixxzkg71zknu2n.png" class="article-body-image-wrapper"><img src="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Ft0idrsixxzkg71zknu2n.png" alt="Quantum computer (the weapon) vs. post-quantum crypto (the shield)" loading="lazy" width="799" height="373"></a></p>
+
+<ul>
+<li>A <strong>quantum computer</strong> is the potential <em>weapon</em>. It's expensive, mostly in labs, and not yet powerful enough to threaten real encryption.</li>
+<li>
+<strong>Post-quantum cryptography</strong> is the <em>shield</em>. It's just math in software, and it runs on your laptop and your phone right now.</li>
+</ul>
+
+<p>Migrating to PQC means <strong>updating software</strong>, not buying hardware. And most of the work is done by browser, OS and infrastructure vendors, not by you:</p>
+
+<ul>
+<li>Chrome and Firefox already use hybrid ML-KEM key exchange for TLS by default.</li>
+<li>Signal and iMessage added post-quantum protection years ago.</li>
+<li>Cloudflare serves a large share of its traffic over post-quantum TLS.</li>
+<li>OpenSSH 10 uses <code>mlkem768x25519-sha256</code> by default.</li>
+</ul>
+
+<p>So there's a good chance you're already using PQC without knowing it.</p>
+
+<p>Banks and governments are the slow part. Their migrations take years, which is exactly why "start now" is the right message. NIST's plan deprecates quantum-vulnerable algorithms like RSA after 2030 and disallows them after 2035.</p>
+
+<p><a href="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fbzliml5r3fmb5w5xoxvb.png" class="article-body-image-wrapper"><img src="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fbzliml5r3fmb5w5xoxvb.png" alt="Timeline: PQC standards in 2024, shipping today, RSA deprecated in 2030 and disallowed in 2035" loading="lazy" width="800" height="320"></a></p>
+
+<h2>
+  <a name="the-10second-check-is-your-ssh-postquantum" href="#the-10second-check-is-your-ssh-postquantum">
+  </a>
+  The 10-second check: is your SSH post-quantum?
+</h2>
+
+<p>Run this against any server you connect to (GitHub works as a test):<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight shell"><code>ssh -v -T git@github.com 2<span class="o">&gt;&amp;</span>1 <span class="o">|</span> grep <span class="s2">"kex: algorithm"</span>
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<p>Here's what I got:</p>
+
+<p><a href="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2F3w9imrxyo5uvtayb33nl.png" class="article-body-image-wrapper"><img src="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2F3w9imrxyo5uvtayb33nl.png" alt="Terminal: ssh to GitHub negotiates mlkem768x25519-sha256" loading="lazy" width="800" height="300"></a><br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight plaintext"><code>debug1: kex: algorithm: mlkem768x25519-sha256
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<ul>
+<li>
+<code>mlkem768x25519-sha256</code> or <code>sntrup761x25519-sha512</code> means the connection is post-quantum ✅</li>
+<li>
+<code>curve25519-sha256</code> or anything else means that server (or your client) needs an update.</li>
+</ul>
+
+<p>A <code>Permission denied (publickey)</code> line after it doesn't matter here. Key exchange happens before authentication.</p>
+
+<p>To see what your own client supports:<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight shell"><code>ssh -V
+ssh -Q kex <span class="o">|</span> grep -Ei <span class="s1">'mlkem|sntrup'</span>
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<p>And if you run an SSH server:<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight shell"><code>sudo sshd -T <span class="o">|</span> grep -i kexalgorithms
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<p>OpenSSH 10.1 and later will even warn you when a connection falls back to a non-post-quantum key exchange.</p>
+
+<h2>
+  <a name="what-you-should-actually-do" href="#what-you-should-actually-do">
+  </a>
+  What you should actually do
+</h2>
+
+<p><strong>As a user:</strong> keep your browser, OS and apps updated. That's it.</p>
+
+<p><strong>As a developer:</strong></p>
+
+<ul>
+<li>Keep OpenSSH, OpenSSL (3.5+ supports ML-KEM) and your TLS libraries current.</li>
+<li>Don't hardcode a single crypto algorithm. Make it configurable.</li>
+<li>Prefer hybrid key exchange where your stack supports it.</li>
+</ul>
+
+<h2>
+  <a name="what-happened-next-updated-dec-4" href="#what-happened-next-updated-dec-4">
+  </a>
+  What happened next (updated Dec 4)
+</h2>
+
+<p><strong>Cloudflare moved its deadline up two years.</strong> It now plans to be fully post-quantum across all its products by the end of 2027 instead of 2029. It also says about 73% of human-generated connections to its network already use post-quantum encryption. That's "you're probably already using it," in one number.</p>
+
+<p><strong>Coinbase declared a "Code Red."</strong> CEO Brian Armstrong called it a short sprint through the end of the year to strengthen post-quantum protections, and said there's no immediate threat to customer funds. He added that most of the Bitcoin Coinbase holds sits on addresses whose public keys haven't been revealed. That's the same exposed-public-key point from the Bitcoin section above.</p>
+
+<p><strong>The official U.S. statement was calmer than the headlines.</strong> The joint NSA, CISA and ONCD statement said AI labs' findings affect some cryptography in use, but "do not present an immediate and widespread threat." The more urgent NSA advisory was aimed at National Security Systems, not at everyone.</p>
+
+<p><strong>The market still had a rough day.</strong></p>
+
+<p><a href="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Ffggt8fgjtujxh9ha0sd0.png" class="article-body-image-wrapper"><img src="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Ffggt8fgjtujxh9ha0sd0.png" alt="Bitcoin and Coinbase on Dec 3: intraday low vs. close" loading="lazy" width="800" height="320"></a></p>
+
+<p>Headlines quoted the worst moment of the day. Bitcoin fell roughly 13% intraday before closing down about 9%. Coinbase stock dropped as much as 11.7% and closed down 9.9%. Same pattern as the rest of this story: the scariest number travels fastest.</p>
+
+<h2>
+  <a name="the-bigger-story" href="#the-bigger-story">
+  </a>
+  The bigger story
+</h2>
+
+<p>This is the second time this year that AI-assisted research has dented a post-quantum scheme. In July, Anthropic's team significantly weakened HAWK, a post-quantum signature candidate, and HAWK was withdrawn from standardization.</p>
+
+<p>That's the part worth paying attention to. Cryptographic assumptions that held for years are now being tested much faster. The right response isn't panic or doom threads. It's boring, steady engineering: diverse algorithms, hybrid by default, and systems that can swap crypto quickly.</p>
+
+<p>Update your stuff, check your SSH, and scroll past the fire emojis.</p>
+
+<p><strong>Your turn:</strong> have you checked your SSH yet? Paste the <code>kex: algorithm</code> line you got in the comments. Let's see how many of us are already post-quantum.</p>
+
+
+<hr>
+
+<p><strong>Sources</strong></p>
+
+<ul>
+<li><a href="https://fortune.com/2026/12/01/elon-musk-rsa-encryption-rumor-anthropic-claude-post-quantum-lattice-cryptography/" target="_blank" rel="noopener noreferrer">Fortune: After Musk's RSA rumor, Anthropic says unreleased Claude found a theoretical post-quantum attack</a></li>
+<li><a href="https://www.bankinfosecurity.com/anthropic-discovers-post-quantum-cryptography-attack-a-33561" target="_blank" rel="noopener noreferrer">BankInfoSecurity: Anthropic Discovers Post-Quantum Cryptography Attack</a></li>
+<li><a href="https://www.thenationalnews.com/future/technology/2026/12/03/us-tech-companies-call-for-adoption-of-advanced-encryption-as-soon-as-possible/" target="_blank" rel="noopener noreferrer">The National (Reuters): US tech companies call for adoption of advanced encryption</a></li>
+<li><a href="https://www.brecorder.com/news/40451914/crypto-prices-sink-as-us-tech-companies-sound-quantum-security-alarm" target="_blank" rel="noopener noreferrer">Business Recorder: Crypto prices sink as US tech companies sound quantum-security alarm</a></li>
+<li><a href="https://cryptobriefing.com/cloudflare-ceo-post-quantum-cryptography-warning/" target="_blank" rel="noopener noreferrer">Crypto Briefing: Cloudflare CEO on post-quantum cryptography</a></li>
+<li><a href="https://decrypt.co/384535/code-red-coinbase-ceo-orders-employees-accelerate-post-quantum" target="_blank" rel="noopener noreferrer">Decrypt: Coinbase CEO orders employees to accelerate post-quantum protections</a></li>
+<li><a href="https://therecord.media/cisa-oncd-nsa-cryptography-warnings-quantum-resistance-guidance" target="_blank" rel="noopener noreferrer">The Record: Feds say AI firms disclosed recent discoveries on cryptography</a></li>
+<li><a href="https://anthropic.com/research/discovering-cryptographic-weaknesses" target="_blank" rel="noopener noreferrer">Anthropic: Discovering cryptographic weaknesses (HAWK, July 2026)</a></li>
+</ul>
+
+
+  </article>
+  <div class="post-origin">
+    Originally published on <a href="https://dev.to/freerave/did-ai-just-break-post-quantum-encryption-no-heres-what-actually-happened-5gj4" target="_blank" rel="noopener noreferrer">dev.to</a>
+    · ❤ 0 · 💬 1
+    · <a href="https://dev.to/freerave/did-ai-just-break-post-quantum-encryption-no-heres-what-actually-happened-5gj4#comments" target="_blank" rel="noopener noreferrer">Join the discussion →</a>
+  </div>
+</main>
+<footer class="blog-foot"><a href="/">freerave.dev</a> · <a href="https://dev.to/freerave" target="_blank" rel="noopener noreferrer">dev.to/@freerave</a></footer>
+</body>
+</html>

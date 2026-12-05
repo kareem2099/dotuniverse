@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; media-src 'self' https:; frame-src https:; connect-src 'self';">
+<title>Is your stack post-quantum ready? A hands-on checklist with real outputs — FreeRave</title>
+<meta name="description" content="In Part 1 I went through the &quot;AI broke post-quantum crypto&quot; story and why it's not a reason to panic....">
+<link rel="canonical" href="https://dev.to/freerave/is-your-stack-post-quantum-ready-a-hands-on-checklist-with-real-outputs-944">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://dev.to/freerave/is-your-stack-post-quantum-ready-a-hands-on-checklist-with-real-outputs-944">
+<meta property="og:title" content="Is your stack post-quantum ready? A hands-on checklist with real outputs — FreeRave">
+<meta property="og:description" content="In Part 1 I went through the &quot;AI broke post-quantum crypto&quot; story and why it's not a reason to panic....">
+<meta property="og:image" content="https://media2.dev.to/dynamic/image/width=1200,height=627,fit=cover,gravity=auto,format=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2F3s933kzk677kw80qygr7.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#00e5ff">
+<link rel="icon" type="image/svg+xml" href="/assets/icon.svg">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/blog/blog.css">
+</head>
+<body>
+<nav class="blog-nav">
+  <a href="/" class="blog-brand"><span>Free</span>Rave</a>
+  <a href="/blog/">// blog</a>
+</nav>
+<main class="post">
+  <img class="post-cover" src="https://media2.dev.to/dynamic/image/width=1000,height=420,fit=cover,gravity=auto,format=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2F3s933kzk677kw80qygr7.png" alt="">
+  <h1 class="post-title">Is your stack post-quantum ready? A hands-on checklist with real outputs</h1>
+  <div class="post-meta">
+    <time datetime="2026-12-04T11:53:01Z">4 December 2026</time> · 10 min read
+    <div class="post-tags"><span class="post-tag">#security</span><span class="post-tag">#cryptography</span><span class="post-tag">#devops</span><span class="post-tag">#tutorial</span></div>
+  </div>
+  <article class="post-body">
+<p>In <a href="https://dev.to/freerave/did-ai-just-break-post-quantum-encryption-no-heres-what-actually-happened-5gj4">Part 1</a> I went through the "AI broke post-quantum crypto" story and why it's not a reason to panic. The takeaway was simple: keep migrating, use hybrid, and you're probably already using it.</p>
+
+<p>This part is the hands-on version. Every command below ran on my laptop, and every output and number is real. By the end you'll know exactly where your SSH, your websites, your code and your signatures stand, plus a script that checks all of it in one go.</p>
+
+<p><strong>What you need:</strong> OpenSSL 3.5+ and OpenSSH 9.0+. Check with <code>openssl version</code> and <code>ssh -V</code>. Most current Linux distros and macOS (via Homebrew) already have both.</p>
+
+<h2>
+  <a name="check-1-ssh-2-minutes" href="#check-1-ssh-2-minutes">
+  </a>
+  Check 1: SSH (2 minutes)
+</h2>
+
+<p>Part 1 showed the quick test. Here it is again, because it's the fastest win:<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight shell"><code>ssh -v -T git@github.com 2<span class="o">&gt;&amp;</span>1 <span class="o">|</span> grep <span class="s2">"kex: algorithm"</span>
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<p>If you see <code>mlkem768x25519-sha256</code> or <code>sntrup761x25519-sha512</code>, that connection is post-quantum. OpenSSH 10 uses ML-KEM by default, so for most people this is already done.</p>
+
+<p><strong>Want to enforce it on your own server?</strong> Add this to <code>/etc/ssh/sshd_config</code>:<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight plaintext"><code>KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<p>Then test the config and reload:<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight shell"><code>sudo sshd -t <span class="o">&amp;&amp;</span> sudo systemctl reload ssh
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<p>(The service is called <code>sshd</code> instead of <code>ssh</code> on Fedora and RHEL.)</p>
+
+<p>⚠️ Keep your current session open and test a new login from a second terminal before you log out. Clients older than OpenSSH 8.5 won't be able to connect anymore. That's the point, but make sure none of them are yours.</p>
+
+<h2>
+  <a name="check-2-https-5-minutes" href="#check-2-https-5-minutes">
+  </a>
+  Check 2: HTTPS (5 minutes)
+</h2>
+
+<p>This command tells you which key exchange a site actually negotiates when your client offers the hybrid post-quantum group:<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight shell"><code><span class="nb">echo</span> <span class="o">|</span> openssl s_client -connect cloudflare.com:443 -groups X25519MLKEM768:X25519 2<span class="o">&gt;</span>/dev/null \
+  <span class="o">|</span> grep -E <span class="s2">"Negotiated TLS1.3 group|Peer Temp Key"</span>
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<p>I ran it against eight big sites:</p>
+
+<p><a href="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2F0carlinxq28o6aztojhz.png" class="article-body-image-wrapper"><img src="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2F0carlinxq28o6aztojhz.png" alt="Table of 8 sites: 5 negotiate X25519MLKEM768, GitHub, Amazon and Wikipedia use classical X25519" loading="lazy" width="800" height="453"></a></p>
+
+<p>Five of eight already speak post-quantum. Fun detail: GitHub's <strong>SSH</strong> is post-quantum (that's where <code>git push</code> happens), but its <strong>HTTPS</strong> isn't yet.</p>
+
+<h3>
+  <a name="turn-it-on-in-nginx-one-line" href="#turn-it-on-in-nginx-one-line">
+  </a>
+  Turn it on in nginx: one line
+</h3>
+
+<p>If your nginx is linked against OpenSSL 3.5+ (check with <code>nginx -V</code>), add one line to your <code>server</code> block:<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight nginx"><code><span class="n">ssl_ecdh_curve</span> <span class="no">X25519MLKEM768</span><span class="p">:</span><span class="no">X25519</span><span class="p">;</span>
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<p>The hybrid group needs TLS 1.3, which every modern client speaks. The order matters: modern clients get the hybrid post-quantum group, older ones fall back to plain X25519, and nobody gets locked out. I tested it on a local nginx 1.30:</p>
+
+<p><a href="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fjtusw3wj64gqzw677b00.png" class="article-body-image-wrapper"><img src="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fjtusw3wj64gqzw677b00.png" alt="nginx with ssl_ecdh_curve X25519MLKEM768:X25519 negotiates the hybrid group, old clients fall back to X25519" loading="lazy" width="800" height="333"></a></p>
+
+<p>If your stack is Go (Caddy, Traefik and friends), you get <code>X25519MLKEM768</code> by default from Go 1.24 on.</p>
+
+<h2>
+  <a name="check-3-your-own-code-10-minutes" href="#check-3-your-own-code-10-minutes">
+  </a>
+  Check 3: your own code (10 minutes)
+</h2>
+
+<p>Most apps never touch key exchange directly, because TLS does it for you. But if you build protocols, encrypt files or design APIs, here is ML-KEM in the standard library of two popular languages. Same idea in both: Alice publishes a public key, Bob uses it to create a shared secret plus a ciphertext, and Alice opens the ciphertext to get the same secret.</p>
+
+<p><strong>Node.js</strong> (built-in <code>node:crypto</code>, tested on Node 25.6):<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight javascript"><code><span class="c1">// ML-KEM-768 key exchange with Node.js built-in crypto (tested on Node 25.6)</span>
+<span class="k">import</span> <span class="p">{</span> <span class="n">generateKeyPairSync</span><span class="p">,</span> <span class="n">encapsulate</span><span class="p">,</span> <span class="n">decapsulate</span> <span class="p">}</span> <span class="k">from</span> <span class="s1">'node:crypto'</span><span class="p">;</span>
+
+<span class="c1">// Alice creates a key pair and sends her public key to Bob</span>
+<span class="kd">const</span> <span class="p">{</span> <span class="n">publicKey</span><span class="p">,</span> <span class="n">privateKey</span> <span class="p">}</span> <span class="o">=</span> <span class="nf">generateKeyPairSync</span><span class="p">(</span><span class="s1">'ml-kem-768'</span><span class="p">)</span><span class="p">;</span>
+
+<span class="c1">// Bob uses Alice's public key to create a shared secret + a ciphertext</span>
+<span class="kd">const</span> <span class="p">{</span> <span class="n">sharedKey</span><span class="p">:</span> <span class="n">bobSecret</span><span class="p">,</span> <span class="n">ciphertext</span> <span class="p">}</span> <span class="o">=</span> <span class="nf">encapsulate</span><span class="p">(</span><span class="n">publicKey</span><span class="p">)</span><span class="p">;</span>
+
+<span class="c1">// Alice opens the ciphertext with her private key and gets the same secret</span>
+<span class="kd">const</span> <span class="n">aliceSecret</span> <span class="o">=</span> <span class="nf">decapsulate</span><span class="p">(</span><span class="n">privateKey</span><span class="p">,</span> <span class="n">ciphertext</span><span class="p">)</span><span class="p">;</span>
+
+<span class="nb">console</span><span class="p">.</span><span class="nf">log</span><span class="p">(</span><span class="s1">'public key :'</span><span class="p">,</span> <span class="n">publicKey</span><span class="p">.</span><span class="k">export</span><span class="p">(</span><span class="p">{</span> <span class="n">format</span><span class="p">:</span> <span class="s1">'der'</span><span class="p">,</span> <span class="kd">type</span><span class="p">:</span> <span class="s1">'spki'</span> <span class="p">}</span><span class="p">)</span><span class="p">.</span><span class="n">length</span><span class="p">,</span> <span class="s1">'bytes (DER)'</span><span class="p">)</span><span class="p">;</span>
+<span class="nb">console</span><span class="p">.</span><span class="nf">log</span><span class="p">(</span><span class="s1">'ciphertext :'</span><span class="p">,</span> <span class="n">ciphertext</span><span class="p">.</span><span class="n">length</span><span class="p">,</span> <span class="s1">'bytes'</span><span class="p">)</span><span class="p">;</span>
+<span class="nb">console</span><span class="p">.</span><span class="nf">log</span><span class="p">(</span><span class="s1">'secret     :'</span><span class="p">,</span> <span class="n">bobSecret</span><span class="p">.</span><span class="nf">toString</span><span class="p">(</span><span class="s1">'hex'</span><span class="p">)</span><span class="p">.</span><span class="nf">slice</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">32</span><span class="p">)</span> <span class="o">+</span> <span class="s1">'...'</span><span class="p">)</span><span class="p">;</span>
+<span class="nb">console</span><span class="p">.</span><span class="nf">log</span><span class="p">(</span><span class="s1">'match      :'</span><span class="p">,</span> <span class="n">bobSecret</span><span class="p">.</span><span class="nf">equals</span><span class="p">(</span><span class="n">aliceSecret</span><span class="p">)</span><span class="p">)</span><span class="p">;</span>
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<p><strong>Go</strong> (standard library <code>crypto/mlkem</code>, Go 1.24+):<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight go"><code><span class="c1">// ML-KEM-768 key exchange with Go's standard library (Go 1.24+)</span>
+<span class="k">package</span> <span class="n">main</span>
+
+<span class="k">import</span> <span class="p">(</span>
+    <span class="s2">"bytes"</span>
+    <span class="s2">"crypto/mlkem"</span>
+    <span class="s2">"fmt"</span>
+<span class="p">)</span>
+
+<span class="k">func</span> <span class="nf">main</span><span class="p">(</span><span class="p">)</span> <span class="p">{</span>
+    <span class="c1">// Alice creates a key pair and sends her public key to Bob</span>
+    <span class="n">alice</span><span class="p">,</span> <span class="n">err</span> <span class="o">:=</span> <span class="n">mlkem</span><span class="p">.</span><span class="nc">GenerateKey768</span><span class="p">(</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">err</span> <span class="o">!=</span> <span class="kc">nil</span> <span class="p">{</span>
+        <span class="nb">panic</span><span class="p">(</span><span class="n">err</span><span class="p">)</span>
+    <span class="p">}</span>
+    <span class="n">pub</span> <span class="o">:=</span> <span class="n">alice</span><span class="p">.</span><span class="nc">EncapsulationKey</span><span class="p">(</span><span class="p">)</span>
+
+    <span class="c1">// Bob creates a shared secret + a ciphertext from Alice's public key</span>
+    <span class="n">bobSecret</span><span class="p">,</span> <span class="n">ciphertext</span> <span class="o">:=</span> <span class="n">pub</span><span class="p">.</span><span class="nc">Encapsulate</span><span class="p">(</span><span class="p">)</span>
+
+    <span class="c1">// Alice opens the ciphertext and gets the same secret</span>
+    <span class="n">aliceSecret</span><span class="p">,</span> <span class="n">err</span> <span class="o">:=</span> <span class="n">alice</span><span class="p">.</span><span class="nc">Decapsulate</span><span class="p">(</span><span class="n">ciphertext</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">err</span> <span class="o">!=</span> <span class="kc">nil</span> <span class="p">{</span>
+        <span class="nb">panic</span><span class="p">(</span><span class="n">err</span><span class="p">)</span>
+    <span class="p">}</span>
+
+    <span class="n">fmt</span><span class="p">.</span><span class="nc">Println</span><span class="p">(</span><span class="s2">"public key :"</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">pub</span><span class="p">.</span><span class="nc">Bytes</span><span class="p">(</span><span class="p">)</span><span class="p">)</span><span class="p">,</span> <span class="s2">"bytes"</span><span class="p">)</span>
+    <span class="n">fmt</span><span class="p">.</span><span class="nc">Println</span><span class="p">(</span><span class="s2">"ciphertext :"</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">ciphertext</span><span class="p">)</span><span class="p">,</span> <span class="s2">"bytes"</span><span class="p">)</span>
+    <span class="n">fmt</span><span class="p">.</span><span class="nc">Printf</span><span class="p">(</span><span class="s2">"secret     : %x...\n"</span><span class="p">,</span> <span class="n">bobSecret</span><span class="p">[</span><span class="p">:</span><span class="mi">16</span><span class="p">]</span><span class="p">)</span>
+    <span class="n">fmt</span><span class="p">.</span><span class="nc">Println</span><span class="p">(</span><span class="s2">"match      :"</span><span class="p">,</span> <span class="n">bytes</span><span class="p">.</span><span class="nc">Equal</span><span class="p">(</span><span class="n">bobSecret</span><span class="p">,</span> <span class="n">aliceSecret</span><span class="p">)</span><span class="p">)</span>
+<span class="p">}</span>
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<p>Both print <code>match: true</code>:</p>
+
+<p><a href="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2F2hak8dglydcn7syh0q06.png" class="article-body-image-wrapper"><img src="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2F2hak8dglydcn7syh0q06.png" alt="Node and Go ML-KEM-768 demos both print match: true" loading="lazy" width="800" height="333"></a></p>
+
+<p>Note the sizes: a 1,184-byte public key and a 1,088-byte ciphertext. An X25519 public key is 32 bytes. Post-quantum keys are bigger, but for key exchange the cost is small, as you'll see next.</p>
+
+<p>⚠️ In real systems, combine this with a classical key exchange (hybrid), like TLS and SSH already do. Don't replace X25519 with ML-KEM alone.</p>
+
+<h2>
+  <a name="the-benchmark-is-postquantum-slow" href="#the-benchmark-is-postquantum-slow">
+  </a>
+  The benchmark: is post-quantum slow?
+</h2>
+
+<p>This is the question I get most, so I measured it. Same laptop (an Intel Core i5-8350U), same OpenSSL 3.6.5, one core:<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight shell"><code>openssl speed -seconds 2 rsa2048 ecdhx25519 ed25519 ML-KEM-768 ML-DSA-65 ML-DSA-87
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<p><strong>Key exchange: post-quantum wins.</strong></p>
+
+<p><a href="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fkivh5yujugy3wdyeujl0.png" class="article-body-image-wrapper"><img src="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fkivh5yujugy3wdyeujl0.png" alt="Benchmark: ML-KEM-768 key generation 18,650/s vs RSA-2048 18/s; handshake server side 18,099/s vs 1,700/s" loading="lazy" width="800" height="402"></a></p>
+
+<p>ML-KEM-768 generates key pairs about <strong>1,000 times faster</strong> than RSA-2048, and the server side of a handshake is about <strong>10 times faster</strong>. Only X25519 is quicker, and hybrid TLS runs both anyway.</p>
+
+<p><strong>Signatures: here's the real cost.</strong></p>
+
+<p><a href="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Ft63d2fx1f5jtiduh6qbc.png" class="article-body-image-wrapper"><img src="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Ft63d2fx1f5jtiduh6qbc.png" alt="Benchmark: ML-DSA-65 signs slower than Ed25519 and RSA, and its signature is 3,309 bytes vs 64 for Ed25519" loading="lazy" width="800" height="594"></a></p>
+
+<p>On my machine ML-DSA-65 signs slower than RSA-2048 and Ed25519, and its signatures are about <strong>50 times bigger</strong> than Ed25519's. This is why certificates and code signing are the slow part of the migration. Not broken math: bigger certificate chains, more bytes in every handshake, and a lot of hardware that was never designed for that.</p>
+
+<h2>
+  <a name="the-x-trick-sign-messages-you-can-actually-verify" href="#the-x-trick-sign-messages-you-can-actually-verify">
+  </a>
+  The X trick: sign messages you can actually verify
+</h2>
+
+<p>You've probably seen "post-quantum signed messages" going around on X: a block of text, a giant signature, and no public key. Looks cool, but nobody can verify it, so it proves nothing.</p>
+
+<p>Here's a small script, <code>pq-sign.sh</code>, that does it properly with ML-DSA. It creates a key pair, signs any text file in a readable "armored" format, and verifies it. Lines that start with <code>-</code> are escaped, so a message can't fake the signature markers.</p>
+
+<p><a href="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fngtnlgi23dm0j3kvcrdp.png" class="article-body-image-wrapper"><img src="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fngtnlgi23dm0j3kvcrdp.png" alt="pq-sign.sh signs Hello World with ML-DSA-65, verifies it, then rejects a tampered copy" loading="lazy" width="800" height="518"></a></p>
+
+<p>Change one character and verification fails. Share your <code>pub.pem</code> (never <code>key.pem</code>), and anyone can check that the message really came from you.</p>
+
+<p><details>
+  <summary>pq-sign.sh (click to expand)</summary>
+  <br>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight shell"><code><span class="c">#!/usr/bin/env bash</span>
+<span class="c"># pq-sign.sh - post-quantum signed messages you can actually verify (ML-DSA)</span>
+<span class="c">#</span>
+<span class="c">#   ./pq-sign.sh keygen [ML-DSA-44|ML-DSA-65|ML-DSA-87]   -&gt; key.pem (secret) + pub.pem (share it)</span>
+<span class="c">#   ./pq-sign.sh sign   key.pem message.txt &gt; message.asc</span>
+<span class="c">#   ./pq-sign.sh verify pub.pem message.asc</span>
+<span class="c">#</span>
+<span class="c"># Needs OpenSSL 3.5+. Lines starting with "-" are escaped as "- -" in the</span>
+<span class="c"># armor (like PGP), so a message can't fake the signature markers.</span>
+
+<span class="nb">set</span> -euo pipefail
+
+<span class="nv">BEGIN_MSG</span><span class="o">=</span><span class="s1">'-----BEGIN POST-QUANTUM SIGNED MESSAGE-----'</span>
+<span class="nv">BEGIN_SIG</span><span class="o">=</span><span class="s1">'-----BEGIN POST-QUANTUM SIGNATURE-----'</span>
+<span class="nv">END_SIG</span><span class="o">=</span><span class="s1">'-----END POST-QUANTUM SIGNATURE-----'</span>
+
+die<span class="o">(</span><span class="o">)</span> <span class="o">{</span> <span class="nb">echo</span> <span class="s2">"pq-sign: $*"</span> <span class="o">&gt;&amp;</span>2<span class="o">;</span> <span class="nb">exit</span> 1<span class="o">;</span> <span class="o">}</span>
+<span class="nv">tmp</span><span class="o">=</span><span class="nv">$(</span>mktemp -d<span class="o">)</span><span class="o">;</span> <span class="nb">trap</span> <span class="s1">'rm -rf "$tmp"'</span> EXIT
+
+fingerprint<span class="o">(</span><span class="o">)</span> <span class="o">{</span>   <span class="c"># SHA-256 of the public key, like SSH fingerprints</span>
+  openssl pkey -pubin -in <span class="s2">"$1"</span> -outform DER 2<span class="o">&gt;</span>/dev/null \
+    <span class="o">|</span> openssl dgst -sha256 -binary <span class="o">|</span> base64 <span class="o">|</span> tr -d <span class="s1">'='</span>
+<span class="o">}</span>
+
+<span class="k">case</span> <span class="nv">${1:-}</span> <span class="k">in</span>
+  keygen<span class="o">)</span>
+    <span class="nv">alg</span><span class="o">=</span><span class="nv">${2:-ML-DSA-65}</span>
+    <span class="o">[</span><span class="o">[</span> -e key.pem <span class="o">]</span><span class="o">]</span> <span class="o">&amp;&amp;</span> die <span class="s2">"key.pem already exists, not overwriting it"</span>
+    openssl genpkey -algorithm <span class="s2">"$alg"</span> -out key.pem
+    chmod 600 key.pem
+    openssl pkey -in key.pem -pubout -out pub.pem
+    <span class="nb">echo</span> <span class="s2">"Created key.pem (keep it secret) and pub.pem (share it)."</span>
+    <span class="nb">echo</span> <span class="s2">"Fingerprint: SHA256:$(fingerprint pub.pem)"</span>
+    <span class="o">;</span><span class="o">;</span>
+
+  sign<span class="o">)</span>
+    <span class="o">[</span><span class="o">[</span> <span class="nv">$#</span> -eq 3 <span class="o">]</span><span class="o">]</span> <span class="o">||</span> die <span class="s2">"usage: $0 sign key.pem message.txt"</span>
+    <span class="nv">key</span><span class="o">=</span><span class="nv">$2</span><span class="o">;</span> <span class="nv">msg</span><span class="o">=</span><span class="nv">$3</span>
+    <span class="c"># Normalize: the signed text always ends with exactly one newline.</span>
+    <span class="o">{</span> cat <span class="s2">"$msg"</span><span class="o">;</span> <span class="o">[</span><span class="o">[</span> -z <span class="nv">$(</span>tail -c1 <span class="s2">"$msg"</span><span class="o">)</span> <span class="o">]</span><span class="o">]</span> <span class="o">||</span> <span class="nb">echo</span><span class="o">;</span> <span class="o">}</span> <span class="o">&gt;</span> <span class="s2">"$tmp/msg"</span>
+    openssl pkey -in <span class="s2">"$key"</span> -pubout -out <span class="s2">"$tmp/pub.pem"</span>
+    <span class="nv">alg</span><span class="o">=</span><span class="nv">$(</span>openssl pkey -in <span class="s2">"$key"</span> -noout -text 2<span class="o">&gt;</span>/dev/null <span class="o">|</span> grep -m1 -oE <span class="s1">'ML-DSA-[0-9]+'</span> <span class="o">||</span> <span class="kc">true</span><span class="o">)</span>
+    <span class="nv">alg</span><span class="o">=</span><span class="nv">${alg:-ML-DSA}</span>
+    openssl pkeyutl -sign -inkey <span class="s2">"$key"</span> -in <span class="s2">"$tmp/msg"</span> -rawin -out <span class="s2">"$tmp/sig"</span>
+    <span class="nb">echo</span> <span class="s2">"$BEGIN_MSG"</span>
+    <span class="nb">echo</span> <span class="s2">"Algorithm: $alg"</span>
+    <span class="nb">echo</span> <span class="s2">"Key-Fingerprint: SHA256:$(fingerprint "</span><span class="nv">$tmp</span>/pub.pem<span class="s2">")"</span>
+    <span class="nb">echo</span>
+    sed <span class="s1">'s/^-/- -/'</span> <span class="s2">"$tmp/msg"</span>
+    <span class="nb">echo</span> <span class="s2">"$BEGIN_SIG"</span>
+    base64 -w 64 <span class="s2">"$tmp/sig"</span>
+    <span class="nb">echo</span> <span class="s2">"$END_SIG"</span>
+    <span class="o">;</span><span class="o">;</span>
+
+  verify<span class="o">)</span>
+    <span class="o">[</span><span class="o">[</span> <span class="nv">$#</span> -eq 3 <span class="o">]</span><span class="o">]</span> <span class="o">||</span> die <span class="s2">"usage: $0 verify pub.pem message.asc"</span>
+    <span class="nv">pub</span><span class="o">=</span><span class="nv">$2</span><span class="o">;</span> <span class="nv">asc</span><span class="o">=</span><span class="nv">$3</span>
+    grep -qxF -- <span class="s2">"$BEGIN_MSG"</span> <span class="s2">"$asc"</span> <span class="o">||</span> die <span class="s2">"not a post-quantum signed message"</span>
+    <span class="c"># Message: after the first blank line, up to the signature marker.</span>
+    awk -v <span class="nv">b</span><span class="o">=</span><span class="s2">"$BEGIN_SIG"</span> <span class="s1">'
+      body &amp;&amp; $0 == b { exit }
+      body { sub(/^- /, ""); print }
+      !body &amp;&amp; $0 == "" { body = 1 }'</span> <span class="s2">"$asc"</span> <span class="o">&gt;</span> <span class="s2">"$tmp/msg"</span>
+    awk -v <span class="nv">b</span><span class="o">=</span><span class="s2">"$BEGIN_SIG"</span> -v <span class="nv">e</span><span class="o">=</span><span class="s2">"$END_SIG"</span> <span class="s1">'
+      $0 == e { exit } s { print } $0 == b { s = 1 }'</span> <span class="s2">"$asc"</span> <span class="o">|</span> base64 -d <span class="o">&gt;</span> <span class="s2">"$tmp/sig"</span>
+    <span class="nv">want</span><span class="o">=</span><span class="nv">$(</span>grep -m1 <span class="s1">'^Key-Fingerprint:'</span> <span class="s2">"$asc"</span> <span class="o">|</span> sed <span class="s1">'s/.*SHA256://'</span><span class="o">)</span>
+    <span class="nv">have</span><span class="o">=</span><span class="nv">$(</span>fingerprint <span class="s2">"$pub"</span><span class="o">)</span>
+    <span class="o">[</span><span class="o">[</span> -z <span class="nv">$want</span> <span class="o">||</span> <span class="nv">$want</span> <span class="o">==</span> <span class="s2">"$have"</span> <span class="o">]</span><span class="o">]</span> <span class="o">||</span> die <span class="s2">"signed with a different key (SHA256:$want)"</span>
+    <span class="k">if</span> openssl pkeyutl -verify -pubin -inkey <span class="s2">"$pub"</span> -in <span class="s2">"$tmp/msg"</span> -rawin \
+         -sigfile <span class="s2">"$tmp/sig"</span> <span class="o">&gt;</span>/dev/null 2<span class="o">&gt;&amp;</span>1<span class="o">;</span> <span class="k">then</span>
+      <span class="nb">echo</span> <span class="s2">"✅ Good signature from SHA256:$have"</span>
+      <span class="nb">echo</span> <span class="s2">"---"</span>
+      cat <span class="s2">"$tmp/msg"</span>
+    <span class="k">else</span>
+      <span class="nb">echo</span> <span class="s2">"❌ BAD signature: the message or the signature was changed"</span> <span class="o">&gt;&amp;</span>2
+      <span class="nb">exit</span> 1
+    <span class="k">fi</span>
+    <span class="o">;</span><span class="o">;</span>
+
+  *<span class="o">)</span>
+    sed -n <span class="s1">'2,8p'</span> <span class="s2">"$0"</span> <span class="o">|</span> sed <span class="s1">'s/^# \{0,1\}//'</span>
+    <span class="nb">exit</span> 1
+    <span class="o">;</span><span class="o">;</span>
+<span class="k">esac</span>
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+</details>
+</p>
+
+<h2>
+  <a name="bonus-check-everything-with-one-script" href="#bonus-check-everything-with-one-script">
+  </a>
+  Bonus: check everything with one script
+</h2>
+
+<p><code>pq-check.sh</code> puts all of the above in one place. It checks your local OpenSSL and OpenSSH, then the key exchange each server actually negotiates, over TLS or SSH. It never logs in, never offers your SSH keys and never changes anything.<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight shell"><code>./pq-check.sh yoursite.com api.yoursite.com ssh://yourserver
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<p><a href="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2F74ybij039m8esgmcrlfp.png" class="article-body-image-wrapper"><img src="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2F74ybij039m8esgmcrlfp.png" alt="pq-check.sh output: 5 post-quantum, 2 classical-only" loading="lazy" width="800" height="538"></a></p>
+
+<p>It exits with code 1 if anything is classical-only, so you can drop it into a CI job or a cron check.</p>
+
+<p><details>
+  <summary>pq-check.sh (click to expand)</summary>
+  <br>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight shell"><code><span class="c">#!/usr/bin/env bash</span>
+<span class="c"># pq-check.sh - is your stack post-quantum ready?</span>
+<span class="c">#</span>
+<span class="c"># Checks your local tools, then the key exchange that each server actually</span>
+<span class="c"># negotiates. Read-only: it never logs in and never changes any config.</span>
+<span class="c">#</span>
+<span class="c"># Usage:</span>
+<span class="c">#   ./pq-check.sh example.com                 # TLS on port 443</span>
+<span class="c">#   ./pq-check.sh example.com:8443            # TLS on another port</span>
+<span class="c">#   ./pq-check.sh ssh://github.com            # SSH on port 22</span>
+<span class="c">#   ./pq-check.sh ssh://myserver:2222         # SSH on another port</span>
+<span class="c">#</span>
+<span class="c"># Needs: OpenSSL 3.5+ and OpenSSH 9.0+ on this machine.</span>
+
+<span class="nb">set</span> -uo pipefail
+
+<span class="nv">PQ_KEX</span><span class="o">=</span><span class="s1">'mlkem768x25519-sha256|mlkem768nistp256-sha256|mlkem1024nistp384-sha384|sntrup761x25519-sha512'</span>
+<span class="nv">PQ_TLS</span><span class="o">=</span><span class="s1">'MLKEM'</span>
+<span class="nv">TIMEOUT</span><span class="o">=</span>10
+<span class="nv">pass</span><span class="o">=</span>0<span class="o">;</span> <span class="nv">fail</span><span class="o">=</span>0
+
+<span class="k">if</span> <span class="o">[</span><span class="o">[</span> -t 1 <span class="o">]</span><span class="o">]</span><span class="o">;</span> <span class="k">then</span> <span class="nv">G</span><span class="o">=</span><span class="s1">$'\033[32m'</span> <span class="nv">R</span><span class="o">=</span><span class="s1">$'\033[31m'</span> <span class="nv">N</span><span class="o">=</span><span class="s1">$'\033[0m'</span><span class="o">;</span> <span class="k">else</span> <span class="nv">G</span><span class="o">=</span><span class="s1">''</span> <span class="nv">R</span><span class="o">=</span><span class="s1">''</span> <span class="nv">N</span><span class="o">=</span><span class="s1">''</span><span class="o">;</span> <span class="k">fi</span>
+ok<span class="o">(</span><span class="o">)</span>  <span class="o">{</span> <span class="nb">printf</span> <span class="s1">'  %s✅ %s%s\n'</span> <span class="s2">"$G"</span> <span class="s2">"$*"</span> <span class="s2">"$N"</span><span class="o">;</span> <span class="nv">pass</span><span class="o">=</span><span class="nv">$(</span><span class="o">(</span>pass+1<span class="o">)</span><span class="o">)</span><span class="o">;</span> <span class="o">}</span>
+bad<span class="o">(</span><span class="o">)</span> <span class="o">{</span> <span class="nb">printf</span> <span class="s1">'  %s❌ %s%s\n'</span> <span class="s2">"$R"</span> <span class="s2">"$*"</span> <span class="s2">"$N"</span><span class="o">;</span> <span class="nv">fail</span><span class="o">=</span><span class="nv">$(</span><span class="o">(</span>fail+1<span class="o">)</span><span class="o">)</span><span class="o">;</span> <span class="o">}</span>
+
+check_local<span class="o">(</span><span class="o">)</span> <span class="o">{</span>
+  <span class="nb">echo</span> <span class="s2">"Local tools"</span>
+  <span class="kd">local</span> v
+  <span class="nv">v</span><span class="o">=</span><span class="nv">$(</span>openssl version 2<span class="o">&gt;</span>/dev/null <span class="o">|</span> awk <span class="s1">'{print $2}'</span><span class="o">)</span>
+  <span class="k">if</span> openssl list -kem-algorithms 2<span class="o">&gt;</span>/dev/null <span class="o">|</span> grep -qi <span class="s1">'ML-KEM-768'</span><span class="o">;</span> <span class="k">then</span>
+    ok <span class="s2">"OpenSSL $v supports ML-KEM"</span>
+  <span class="k">else</span>
+    bad <span class="s2">"OpenSSL ${v:-not found} has no ML-KEM (needs 3.5+)"</span>
+  <span class="k">fi</span>
+  <span class="nv">v</span><span class="o">=</span><span class="nv">$(</span>ssh -V 2<span class="o">&gt;&amp;</span>1 <span class="o">|</span> awk -F<span class="s1">'[_ ,]'</span> <span class="s1">'{print $2}'</span><span class="o">)</span>
+  <span class="k">if</span> ssh -Q kex 2<span class="o">&gt;</span>/dev/null <span class="o">|</span> grep -qE <span class="s2">"$PQ_KEX"</span><span class="o">;</span> <span class="k">then</span>
+    ok <span class="s2">"OpenSSH $v supports post-quantum key exchange"</span>
+  <span class="k">else</span>
+    bad <span class="s2">"OpenSSH ${v:-not found} has no post-quantum key exchange (needs 9.0+)"</span>
+  <span class="k">fi</span>
+<span class="o">}</span>
+
+check_tls<span class="o">(</span><span class="o">)</span> <span class="o">{</span>
+  <span class="kd">local</span> <span class="nv">host</span><span class="o">=</span><span class="nv">${1%%:*}</span> <span class="nv">port</span><span class="o">=</span>443 out group
+  <span class="o">[</span><span class="o">[</span> <span class="nv">$1</span> <span class="o">==</span> *:* <span class="o">]</span><span class="o">]</span> <span class="o">&amp;&amp;</span> <span class="nv">port</span><span class="o">=</span><span class="nv">${1##*:}</span>
+  <span class="nb">echo</span> <span class="s2">"TLS  $host:$port"</span>
+  <span class="nv">out</span><span class="o">=</span><span class="nv">$(</span><span class="nb">echo</span> <span class="o">|</span> timeout <span class="s2">"$TIMEOUT"</span> openssl s_client -connect <span class="s2">"$host:$port"</span> -servername <span class="s2">"$host"</span> \
+          -groups X25519MLKEM768:X25519:secp256r1 2<span class="o">&gt;</span>/dev/null<span class="o">)</span>
+  <span class="nv">group</span><span class="o">=</span><span class="nv">$(</span>grep -E <span class="s1">'Negotiated TLS1.3 group|Peer Temp Key'</span> <span class="o">&lt;&lt;&lt;</span><span class="s2">"$out"</span> <span class="o">|</span> head -1 \
+          <span class="o">|</span> sed -E <span class="s1">'s/.*group: //; s/Peer Temp Key: //; s/, [0-9]+ bits//'</span><span class="o">)</span>
+  <span class="k">if</span> <span class="o">[</span><span class="o">[</span> -z <span class="nv">$group</span> <span class="o">]</span><span class="o">]</span><span class="o">;</span> <span class="k">then</span>
+    bad <span class="s2">"no TLS answer"</span>
+  <span class="k">elif</span> <span class="o">[</span><span class="o">[</span> <span class="nv">$group</span> <span class="o">==</span> *<span class="nv">$PQ_TLS</span>* <span class="o">]</span><span class="o">]</span><span class="o">;</span> <span class="k">then</span>
+    ok <span class="s2">"$group (hybrid post-quantum)"</span>
+  <span class="k">else</span>
+    bad <span class="s2">"$group (classical only)"</span>
+  <span class="k">fi</span>
+<span class="o">}</span>
+
+check_ssh<span class="o">(</span><span class="o">)</span> <span class="o">{</span>
+  <span class="kd">local</span> <span class="nv">target</span><span class="o">=</span><span class="nv">${1#ssh://}</span> host <span class="nv">port</span><span class="o">=</span>22 kex
+  <span class="nv">target</span><span class="o">=</span><span class="nv">${target#*@}</span>
+  <span class="nv">host</span><span class="o">=</span><span class="nv">${target%%:*}</span>
+  <span class="o">[</span><span class="o">[</span> <span class="nv">$target</span> <span class="o">==</span> *:* <span class="o">]</span><span class="o">]</span> <span class="o">&amp;&amp;</span> <span class="nv">port</span><span class="o">=</span><span class="nv">${target##*:}</span>
+  <span class="nb">echo</span> <span class="s2">"SSH  $host:$port"</span>
+  <span class="c"># Only the key exchange runs: no keys are offered and no password is tried.</span>
+  <span class="nv">kex</span><span class="o">=</span><span class="nv">$(</span>timeout <span class="s2">"$TIMEOUT"</span> ssh -v -p <span class="s2">"$port"</span> \
+          -o <span class="nv">BatchMode</span><span class="o">=</span>yes -o <span class="nv">ConnectTimeout</span><span class="o">=</span><span class="s2">"$TIMEOUT"</span> \
+          -o <span class="nv">PubkeyAuthentication</span><span class="o">=</span>no -o <span class="nv">PasswordAuthentication</span><span class="o">=</span>no \
+          -o <span class="nv">KbdInteractiveAuthentication</span><span class="o">=</span>no -o <span class="nv">GSSAPIAuthentication</span><span class="o">=</span>no \
+          -o <span class="nv">UserKnownHostsFile</span><span class="o">=</span>/dev/null -o <span class="nv">StrictHostKeyChecking</span><span class="o">=</span>no \
+          <span class="s2">"probe@$host"</span> <span class="kc">true</span> 2<span class="o">&gt;&amp;</span>1 <span class="o">|</span> tr -d <span class="s1">'\r'</span> <span class="o">|</span> grep -m1 <span class="s1">'kex: algorithm:'</span> <span class="o">|</span> awk <span class="s1">'{print $NF}'</span><span class="o">)</span>
+  <span class="k">if</span> <span class="o">[</span><span class="o">[</span> -z <span class="nv">$kex</span> <span class="o">]</span><span class="o">]</span><span class="o">;</span> <span class="k">then</span>
+    bad <span class="s2">"no SSH answer"</span>
+  <span class="k">elif</span> grep -qE <span class="s2">"^($PQ_KEX)"</span> <span class="o">&lt;&lt;&lt;</span><span class="s2">"$kex"</span><span class="o">;</span> <span class="k">then</span>
+    ok <span class="s2">"$kex (post-quantum)"</span>
+  <span class="k">else</span>
+    bad <span class="s2">"$kex (classical only)"</span>
+  <span class="k">fi</span>
+<span class="o">}</span>
+
+check_local
+<span class="k">for</span> t <span class="k">in</span> <span class="s2">"$@"</span><span class="o">;</span> <span class="k">do</span>
+  <span class="nb">echo</span>
+  <span class="k">case</span> <span class="nv">$t</span> <span class="k">in</span>
+    ssh://*<span class="o">)</span> check_ssh <span class="s2">"$t"</span> <span class="o">;</span><span class="o">;</span>
+    *<span class="o">)</span>       check_tls <span class="s2">"$t"</span> <span class="o">;</span><span class="o">;</span>
+  <span class="k">esac</span>
+<span class="k">done</span>
+
+<span class="nb">echo</span>
+<span class="nb">printf</span> <span class="s1">'Result: %d post-quantum ✅  %d not yet ❌\n'</span> <span class="s2">"$pass"</span> <span class="s2">"$fail"</span>
+<span class="o">[</span><span class="o">[</span> <span class="nv">$fail</span> -eq 0 <span class="o">]</span><span class="o">]</span>
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+</details>
+</p>
+
+<h2>
+  <a name="what-not-to-do" href="#what-not-to-do">
+  </a>
+  What NOT to do
+</h2>
+
+<ul>
+<li>
+<strong>Don't write your own crypto.</strong> Use OpenSSL, your language's standard library, or your TLS stack. Everything above uses built-in code.</li>
+<li>
+<strong>Don't drop classical crypto.</strong> Use hybrid (<code>X25519MLKEM768</code>, <code>mlkem768x25519-sha256</code>). If one side ever gets broken, the other still protects you. That's exactly what the experts recommended after this week's news.</li>
+<li>
+<strong>Don't swap your TLS certificates yet.</strong> Post-quantum certificates aren't broadly supported by browsers and CAs yet. Cloudflare plans its first ones for early 2027. Key exchange is the part to fix today, because that's what protects you from "harvest now, decrypt later."</li>
+<li>
+<strong>Don't hardcode one algorithm.</strong> Make it a config value. The lesson of 2026 is that assumptions can change fast.</li>
+</ul>
+
+<h2>
+  <a name="your-checklist" href="#your-checklist">
+  </a>
+  Your checklist
+</h2>
+
+<ul>
+<li>[ ] <code>ssh -V</code> shows OpenSSH 10+, and your servers negotiate <code>mlkem768x25519-sha256</code>
+</li>
+<li>[ ] Your sites negotiate <code>X25519MLKEM768</code> (one line in nginx, default in Go)</li>
+<li>[ ] OpenSSL 3.5+ on your servers and CI images</li>
+<li>[ ] New code uses hybrid key exchange, never ML-KEM alone</li>
+<li>[ ] Crypto algorithms are configurable, not hardcoded</li>
+<li>[ ] You know your signature-size budget before moving to ML-DSA</li>
+</ul>
+
+<p><strong>Your turn:</strong> run <code>pq-check.sh</code> on your own domains and drop your score in the comments. How many ✅ did you get?</p>
+
+
+<hr>
+
+<p><em>This is Part 2 of "Post-Quantum, No Panic". Part 1: <a href="https://dev.to/freerave/did-ai-just-break-post-quantum-encryption-no-heres-what-actually-happened-5gj4">Did AI just break post-quantum encryption? No. Here's what actually happened</a>.</em></p>
+
+
+  </article>
+  <div class="post-origin">
+    Originally published on <a href="https://dev.to/freerave/is-your-stack-post-quantum-ready-a-hands-on-checklist-with-real-outputs-944" target="_blank" rel="noopener noreferrer">dev.to</a>
+    · ❤ 0 · 💬 0
+    · <a href="https://dev.to/freerave/is-your-stack-post-quantum-ready-a-hands-on-checklist-with-real-outputs-944#comments" target="_blank" rel="noopener noreferrer">Join the discussion →</a>
+  </div>
+</main>
+<footer class="blog-foot"><a href="/">freerave.dev</a> · <a href="https://dev.to/freerave" target="_blank" rel="noopener noreferrer">dev.to/@freerave</a></footer>
+</body>
+</html>
