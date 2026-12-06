@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; media-src 'self' https:; frame-src https:; connect-src 'self';">
+<title>DotShare 3.8.3: safe retries, a saved footer, and three fixes that came from your comments — FreeRave</title>
+<meta name="description" content="Since DotShare 3.8.1 I shipped two releases, changed how DotSuite settles X posts, and got DotShare...">
+<link rel="canonical" href="https://dev.to/freerave/dotshare-383-safe-retries-a-saved-footer-and-three-fixes-that-came-from-your-comments-4o3p">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://dev.to/freerave/dotshare-383-safe-retries-a-saved-footer-and-three-fixes-that-came-from-your-comments-4o3p">
+<meta property="og:title" content="DotShare 3.8.3: safe retries, a saved footer, and three fixes that came from your comments — FreeRave">
+<meta property="og:description" content="Since DotShare 3.8.1 I shipped two releases, changed how DotSuite settles X posts, and got DotShare...">
+<meta property="og:image" content="https://media2.dev.to/dynamic/image/width=1200,height=627,fit=cover,gravity=auto,format=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Ftkj5j6r0wvojhge9s32l.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#00e5ff">
+<link rel="icon" type="image/svg+xml" href="/assets/icon.svg">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/blog/blog.css">
+</head>
+<body>
+<nav class="blog-nav">
+  <a href="/" class="blog-brand"><span>Free</span>Rave</a>
+  <a href="/blog/">// blog</a>
+</nav>
+<main class="post">
+  <img class="post-cover" src="https://media2.dev.to/dynamic/image/width=1000,height=420,fit=cover,gravity=auto,format=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Ftkj5j6r0wvojhge9s32l.png" alt="">
+  <h1 class="post-title">DotShare 3.8.3: safe retries, a saved footer, and three fixes that came from your comments</h1>
+  <div class="post-meta">
+    <time datetime="2026-12-05T11:36:58Z">5 December 2026</time> · 9 min read
+    <div class="post-tags"><span class="post-tag">#mcp</span><span class="post-tag">#opensource</span><span class="post-tag">#typescript</span><span class="post-tag">#rust</span></div>
+  </div>
+  <article class="post-body">
+<p>Since <a href="https://dev.to/freerave/dotshare-381-charging-for-x-posts-like-a-card-payment-512p">DotShare 3.8.1</a> I shipped two releases, changed how DotSuite settles X posts, and got DotShare listed where people look for MCP servers. Most of it started with something going wrong, or with a comment on one of these posts.</p>
+
+<p>This post covers all of it: <strong>DotShare 3.8.2</strong> and <strong>3.8.3</strong>, <strong><code>dotshare-cli</code> 3.2.2</strong> and <strong>3.2.3</strong>, and the DotSuite Core changes behind them.</p>
+
+<h2>
+  <a name="an-agent-skill-that-ships-with-the-cli-382" href="#an-agent-skill-that-ships-with-the-cli-382">
+  </a>
+  An agent skill that ships with the CLI (3.8.2)
+</h2>
+
+<p>The MCP tools tell an agent <em>what</em> it can do. They don't tell it how to write a good thread, or that LinkedIn posts with a link in the body get buried. That knowledge lives in a skill: a <code>SKILL.md</code> folder in the open <a href="https://agentskills.io" target="_blank" rel="noopener noreferrer">Agent Skills</a> format that Claude Code, Codex, Cursor and Antigravity all load.</p>
+
+<p>3.8.2 rewrote that skill and made <code>setup</code> install it:<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight shell"><code>npm install -g dotshare-cli
+dotshare-agent setup --client claude   <span class="c"># or codex, cursor, antigravity</span>
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<p>Setup connects the MCP server and copies the skill to where that client reads skills (<code>~/.claude/skills/dotshare</code> for Claude Code). Any other agent works with <code>--skills-dir</code>. <code>doctor</code> warns when the installed skill is missing or from another version.</p>
+
+<p>What the skill teaches:</p>
+
+<ul>
+<li>
+<strong>Native posts per platform.</strong> A thread on X and Bluesky, one strong post on LinkedIn with the link in the first comment, CamelCase hashtags on Mastodon, structured Dev.to articles.</li>
+<li>
+<strong>Choices as small tables.</strong> When there's more than one way to do something, the agent compares them side by side and recommends one.</li>
+<li>
+<strong>Talking at your level.</strong> Just the result for someone who wants it done; what each step does for someone who asks.</li>
+<li>
+<strong>What DotShare can't do</strong>, said plainly, instead of an agent guessing.</li>
+</ul>
+
+<p>The skill is free and lives in the repository, next to the code it describes. <a href="https://github.com/kareem2099/DotShare/blob/master/docs/AGENT_SKILL.md" target="_blank" rel="noopener noreferrer">What it changes</a>.</p>
+
+<h2>
+  <a name="a-failure-that-sent-nothing-used-to-lock-the-draft-383" href="#a-failure-that-sent-nothing-used-to-lock-the-draft-383">
+  </a>
+  A failure that sent nothing used to lock the draft (3.8.3)
+</h2>
+
+<p>An agent tried to post to Mastodon while the network was down. The request failed with <code>ENETUNREACH</code>: there was no route to the server, so nothing could have been sent. DotShare still marked the post <strong>NeedsReview</strong> and locked the draft, the same as a timeout after the post went out.</p>
+
+<p>That rule was deliberately strict. A timeout or a dropped connection can happen <em>after</em> the platform created the post, and resending it means a duplicate. But treating every failure that way made a plain "no internet" look like a possible double post.</p>
+
+<p>3.8.3 separates the two. A failure is <strong>not sent</strong> only when it proves nothing reached the platform:</p>
+
+<div class="table-wrapper-paragraph"><table>
+<thead>
+<tr>
+<th>Failure</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>DNS lookup failed, no network route, connection refused, connect timeout, bad TLS certificate</td>
+<td>not sent</td>
+</tr>
+<tr>
+<td>The platform answered 400, 401, 403, 404, 413, 422 or 429</td>
+<td>not sent</td>
+</tr>
+<tr>
+<td>Signing in or uploading media failed, before the post itself</td>
+<td>not sent</td>
+</tr>
+<tr>
+<td>Timeout or dropped connection after the request went out, a 5xx</td>
+<td>may have been posted</td>
+</tr>
+</tbody>
+</table></div>
+
+<p>Adapters keep the original error behind their readable messages, so the classifier can still see the code underneath (shortened):<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight typescript"><code><span class="k">export</span> <span class="kd">function</span> <span class="nf">deliveryState</span><span class="p">(</span><span class="n">error</span><span class="p">:</span> <span class="kt">unknown</span><span class="p">,</span> <span class="n">depth</span> <span class="o">=</span> <span class="mi">0</span><span class="p">)</span><span class="p">:</span> <span class="nc">DeliveryState</span> <span class="p">{</span>
+    <span class="kd">const</span> <span class="n">value</span> <span class="o">=</span> <span class="kt">object</span><span class="p">(</span><span class="n">error</span><span class="p">)</span><span class="p">;</span>
+    <span class="k">if</span> <span class="p">(</span><span class="o">!</span><span class="n">value</span> <span class="o">||</span> <span class="n">depth</span> <span class="o">&gt;</span> <span class="mi">8</span><span class="p">)</span> <span class="k">return</span> <span class="s1">'unknown'</span><span class="p">;</span>
+    <span class="k">if</span> <span class="p">(</span><span class="n">value</span><span class="p">[</span><span class="no">MARK</span><span class="p">]</span> <span class="o">===</span> <span class="kc">true</span><span class="p">)</span> <span class="k">return</span> <span class="s1">'not_sent'</span><span class="p">;</span>            <span class="c1">// failed before publishing</span>
+    <span class="kd">const</span> <span class="n">status</span> <span class="o">=</span> <span class="n">value</span><span class="p">.</span><span class="n">response</span><span class="o">?</span><span class="p">.</span><span class="n">status</span><span class="p">;</span>
+    <span class="k">if</span> <span class="p">(</span><span class="k">typeof</span> <span class="n">status</span> <span class="o">===</span> <span class="s1">'number'</span><span class="p">)</span> <span class="k">return</span> <span class="no">REFUSED_STATUSES</span><span class="p">.</span><span class="nf">has</span><span class="p">(</span><span class="n">status</span><span class="p">)</span> <span class="o">?</span> <span class="s1">'not_sent'</span> <span class="p">:</span> <span class="s1">'unknown'</span><span class="p">;</span>
+    <span class="k">if</span> <span class="p">(</span><span class="n">value</span><span class="p">.</span><span class="n">cause</span> <span class="o">!==</span> <span class="kc">undefined</span> <span class="o">&amp;&amp;</span> <span class="nf">deliveryState</span><span class="p">(</span><span class="n">value</span><span class="p">.</span><span class="n">cause</span><span class="p">,</span> <span class="n">depth</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">===</span> <span class="s1">'not_sent'</span><span class="p">)</span> <span class="k">return</span> <span class="s1">'not_sent'</span><span class="p">;</span>
+    <span class="k">return</span> <span class="nf">connectFailure</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="o">?</span> <span class="s1">'not_sent'</span> <span class="p">:</span> <span class="s1">'unknown'</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<p>A request where everything unpublished is <em>not sent</em> becomes <strong>Failed</strong>, with a plain reason: "Nothing was posted: the server name could not be looked up (no internet or DNS)." Publishing again with the <strong>same request ID</strong> retries only what wasn't sent. A thread on Mastodon, Bluesky or X (with your own token) continues from the part that stopped, replying to the last part that went out. Anything that <em>may</em> have been posted is still never resent.</p>
+
+<p><a href="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fncikhu31ok5iu3xwsnhk.png" class="article-body-image-wrapper"><img src="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fncikhu31ok5iu3xwsnhk.png" alt="Two columns. Not sent, marked Failed: no network (DNS failed, no route, refused, connect timeout, bad TLS certificate), the platform refused (400, 401, 403, 404, 413, 422, 429), or signing in or uploading media failed; publishing again with the same request ID sends only what wasn't sent. Maybe posted, marked NeedsReview: a timeout after sending, a dropped connection or a 5xx; never resent. Below, a four-part thread that stopped after part 2 continues with parts 3 and 4, part 3 replying to part 2." loading="lazy" width="800" height="450"></a></p>
+
+<p>Two guards came out of reviewing this:</p>
+
+<ul>
+<li>
+<strong>A retry sends exactly what was planned.</strong> Each request records a fingerprint of the posts it planned. If an account changed between the failure and the retry, so the same request would now send different text, the retry is refused and nothing is sent.</li>
+<li>
+<strong>Nothing hangs.</strong> Requests that create a post time out after 60 seconds and media uploads after 5 minutes, on every platform.</li>
+</ul>
+
+<p>A failed draft that posted nothing can be edited and previewed again, and the Publishing Library in VS Code shows the reason with a <strong>Publish again</strong> button.</p>
+
+<h2>
+  <a name="a-footer-from-a-question-in-my-dms-383" href="#a-footer-from-a-question-in-my-dms-383">
+  </a>
+  A footer, from a question in my DMs (3.8.3)
+</h2>
+
+<p>After the 3.8.1 post, someone building an inbox for AI agents asked me: of the posts your agent prepares, how many go out unchanged?</p>
+
+<p>The honest answer surprised me. I almost never rewrite them. What I do, every single time, is add the same things: <code>#FreeRave</code> and a line saying the post went out through DotShare. Nothing turned that habit into a rule.</p>
+
+<p>Now an account can have a saved footer:<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight shell"><code>dotshare-agent accounts footer personal-x <span class="s2">"#FreeRave"</span>
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<p>Preview adds it to the end of the last post (before an automatic split, so it lands in the last part), counts it toward the character limit and says it was added. The approved text is still exactly what gets published. It isn't added twice if the text already has it, Dev.to articles never get it, and a single post can skip it with <code>addFooter: false</code>. <code>list_accounts</code> shows it, so agents don't add it themselves.</p>
+
+<p><a href="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2F5sbdivxxsy6ry1qaznzi.png" class="article-body-image-wrapper"><img src="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2F5sbdivxxsy6ry1qaznzi.png" alt="The command dotshare-agent accounts footer personal-x &quot;#FreeRave&quot; beside a three-post preview for personal-x. The last post ends with #FreeRave, its count reads 44 of 280, and the preview notes that the account's saved footer was added to the last post. Rules listed: added to the end of the last post, counted toward the limit, not added twice, never on Dev.to articles, skipped once with addFooter: false, and a retry is refused if the footer changed since the failure." loading="lazy" width="800" height="450"></a></p>
+
+<h2>
+  <a name="what-x-wont-tell-you-and-three-fixes-from-comments" href="#what-x-wont-tell-you-and-three-fixes-from-comments">
+  </a>
+  What X won't tell you, and three fixes from comments
+</h2>
+
+<p>DotSuite pays X for every post made through DotShare's X app, and <a href="https://dev.to/freerave/dotshare-381-charging-for-x-posts-like-a-card-payment-512p">3.8.1</a> settles each one like a card payment: hold the most it can cost, charge what X actually deducted. Two comments on that post pushed it further.</p>
+
+<p>First, a fact that shaped all of it: <strong>X doesn't report what a request cost.</strong> No header, no field, no per-request ledger. The API gives a credit balance (<code>/2/usage/credits</code>) and post counts per day; the Developer Console shows a 30-day total and requests per day by kind. That's why DotSuite reads the balance before and after each post, under one lock, so every drop belongs to one post.</p>
+
+<p><a href="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fqg4yagviggbt7k962inv.png" class="article-body-image-wrapper"><img src="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fqg4yagviggbt7k962inv.png" alt="X reports no cost per request, only a credit balance, post counts per day and a 30-day total, so DotSuite measures each post under a lock. Three fixes: look before charging (found: published and charged what X took; missing with no charge: hold released; unreadable: uncertain), crashes settled hourly (no post since the request started releases the hold), and no waiting forever (X_LOCK_WAIT_SECS=120, waits of 10 seconds or more logged, past the limit nothing is sent and the API answers 429 BUSY)." loading="lazy" width="800" height="450"></a></p>
+
+<p>The console does confirm something we'd measured. Every four-part thread shows up as one <code>PostCreate</code> and three <code>Content Create</code> requests, which lines up with replies costing $0.01 while the first post is billed at the full price.</p>
+
+<p><strong>Look before charging.</strong> When X gives no answer at all, the post may or may not exist. Before, that part was charged the whole hold as <em>uncertain</em>. A reader on LinkedIn suggested checking the account first, and DotSuite now does: it reads the account's recent posts and compares the text (ignoring links, which X rewrites to t.co, and leading @mentions).<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight rust"><code><span class="k">fn</span> <span class="nf">same_text</span><span class="p">(</span><span class="n">sent</span><span class="p">:</span> <span class="o">&amp;</span><span class="kt">str</span><span class="p">,</span> <span class="n">seen</span><span class="p">:</span> <span class="o">&amp;</span><span class="kt">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kt">bool</span> <span class="p">{</span>
+    <span class="k">fn</span> <span class="nf">words</span><span class="p">(</span><span class="n">s</span><span class="p">:</span> <span class="o">&amp;</span><span class="kt">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kt">String</span> <span class="p">{</span>
+        <span class="n">s</span><span class="p">.</span><span class="nf">replace</span><span class="p">(</span><span class="s2">"&amp;amp;"</span><span class="p">,</span> <span class="s2">"&amp;"</span><span class="p">)</span><span class="p">.</span><span class="nf">replace</span><span class="p">(</span><span class="s2">"&amp;lt;"</span><span class="p">,</span> <span class="s2">"&lt;"</span><span class="p">)</span><span class="p">.</span><span class="nf">replace</span><span class="p">(</span><span class="s2">"&amp;gt;"</span><span class="p">,</span> <span class="s2">"&gt;"</span><span class="p">)</span>
+            <span class="p">.</span><span class="nf">split_whitespace</span><span class="p">(</span><span class="p">)</span><span class="p">.</span><span class="nf">filter</span><span class="p">(</span><span class="o">|</span><span class="n">w</span><span class="o">|</span> <span class="o">!</span><span class="nf">contains_link</span><span class="p">(</span><span class="n">w</span><span class="p">)</span><span class="p">)</span><span class="p">.</span><span class="n">collect</span><span class="o">::&lt;</span><span class="kt">Vec</span><span class="o">&lt;</span><span class="n">_</span><span class="o">&gt;&gt;</span><span class="p">(</span><span class="p">)</span><span class="p">.</span><span class="nf">join</span><span class="p">(</span><span class="s2">" "</span><span class="p">)</span>
+    <span class="p">}</span>
+    <span class="kd">let</span> <span class="p">(</span><span class="n">sent</span><span class="p">,</span> <span class="n">seen</span><span class="p">)</span> <span class="o">=</span> <span class="p">(</span><span class="nf">words</span><span class="p">(</span><span class="n">sent</span><span class="p">)</span><span class="p">,</span> <span class="nf">words</span><span class="p">(</span><span class="n">seen</span><span class="p">)</span><span class="p">)</span><span class="p">;</span>
+    <span class="n">seen</span><span class="p">.</span><span class="nf">strip_suffix</span><span class="p">(</span><span class="o">&amp;</span><span class="n">sent</span><span class="p">)</span><span class="p">.</span><span class="nf">is_some_and</span><span class="p">(</span><span class="o">|</span><span class="n">before</span><span class="o">|</span> <span class="n">before</span><span class="p">.</span><span class="nf">split_whitespace</span><span class="p">(</span><span class="p">)</span><span class="p">.</span><span class="nf">all</span><span class="p">(</span><span class="o">|</span><span class="n">w</span><span class="o">|</span> <span class="n">w</span><span class="p">.</span><span class="nf">starts_with</span><span class="p">(</span><span class="s1">'@'</span><span class="p">)</span><span class="p">)</span><span class="p">)</span>
+<span class="p">}</span>
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<p>Found: it's published, charged what X took, and a thread goes on replying to it. Missing, and X's balance shows no charge: nothing was posted, the hold is released and the rest of the thread isn't sent. If the account can't be read, it stays uncertain, as before.</p>
+
+<p><strong>Crashes are settled within the hour.</strong> A hold left behind by a server that stopped mid-publish used to be cleared only when someone published next. The hourly job now settles it after the same kind of look at the account: no post since the request started releases the hold. It runs under the publishing lock and measures the balance around its own reads, so they aren't reported as an unexplained charge.</p>
+
+<p><strong>No waiting forever for the lock.</strong> <a class="mentioned-user" href="https://dev.to/aichiliai">@aichiliai</a> asked on the 3.8.1 post what happens when two people publish at once. They queue: one X post at a time across every server, because that's the only way to measure each one. Now a request waits at most two minutes (<code>X_LOCK_WAIT_SECS</code>), and waits of ten seconds or more are logged so a growing queue shows up early. Past the limit, nothing is sent, the hold is released and the API answers <code>429 BUSY</code>, which DotShare treats as <em>not sent</em>, so the same request can simply be sent again.</p>
+
+<h2>
+  <a name="easier-to-find-and-to-run" href="#easier-to-find-and-to-run">
+  </a>
+  Easier to find, and to run
+</h2>
+
+<ul>
+<li>
+<strong><code>npx -y dotshare-cli</code></strong> now starts the MCP server, so any client that installs servers through npm can run it without a global install.</li>
+<li>DotShare is in the <strong>official <a href="https://registry.modelcontextprotocol.io/v0/servers?search=io.github.kareem2099/dotshare" target="_blank" rel="noopener noreferrer">MCP Registry</a></strong> as <code>io.github.kareem2099/dotshare</code>. A GitHub Action publishes each new version after a GitHub release, once npm serves it, using GitHub OIDC and a signature-verified <code>mcp-publisher</code>, with no stored token.</li>
+<li>It's listed on <strong><a href="https://glama.ai/mcp/servers/kareem2099/DotShare" target="_blank" rel="noopener noreferrer">Glama</a></strong>, which builds the server, runs it and rates its tools. DotShare got an A for tool definition quality and an A for how its tools fit together, and Glama rebuilds it on every release.</li>
+</ul>
+
+<h2>
+  <a name="how-it-was-tested" href="#how-it-was-tested">
+  </a>
+  How it was tested
+</h2>
+
+<ul>
+<li>
+<strong>DotShare:</strong> 443 Jest tests, plus end-to-end checks of the MCP server, the Publishing Library and the security rules. New tests cover each failure class, resuming threads, retry refusal when the plan changed, the footer in single posts, threads and automatic splits, and the doctor fix.</li>
+<li>
+<strong>DotSuite Core:</strong> 66 tests against a mock X API and a real PostgreSQL. New cases: no answer and the post found, no answer and nothing created, an account that can't be read, a crash sweep per request, and a second server holding the lock past the limit.</li>
+<li>
+<strong>Production:</strong> Core deployed and <code>/ready</code> returning 200; the CLI from npm and from the Glama build both starting and listing all 25 tools.</li>
+</ul>
+
+<h2>
+  <a name="try-it" href="#try-it">
+  </a>
+  Try it
+</h2>
+
+<p>DotShare 3.8.3 is on the <a href="https://marketplace.visualstudio.com/items?itemName=freerave.dotshare" target="_blank" rel="noopener noreferrer">VS Code Marketplace</a> and <a href="https://open-vsx.org/extension/freerave/dotshare" target="_blank" rel="noopener noreferrer">Open VSX</a>, and the CLI is on <a href="https://www.npmjs.com/package/dotshare-cli" target="_blank" rel="noopener noreferrer">npm</a>:<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight shell"><code>npm install -g dotshare-cli
+dotshare-agent setup --client claude
+dotshare-agent accounts footer my-account <span class="s2">"#YourTag"</span>   <span class="c"># optional</span>
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<p>The <a href="https://github.com/kareem2099/DotShare/releases/tag/v3.8.3" target="_blank" rel="noopener noreferrer">3.8.3 release</a> has the VSIX, the CLI tarball and their checksums, and the <a href="https://github.com/kareem2099/DotShare/blob/master/CHANGELOG.md" target="_blank" rel="noopener noreferrer">changelog</a> has every detail. Earlier posts in this series: <a href="https://dev.to/freerave/dotshare-37-fixing-a-token-leak-moving-oauth-home-and-teaching-agents-to-sign-in-2aa4">3.7, fixing a token leak</a>, <a href="https://dev.to/freerave/dotshare-38-x-charges-per-post-so-every-post-now-has-a-receipt-43pc">3.8, X charges per post</a> and <a href="https://dev.to/freerave/dotshare-381-charging-for-x-posts-like-a-card-payment-512p">3.8.1, charging like a card payment</a>.</p>
+
+<p>If something in DotShare should work differently, a comment here is how the last three fixes started.</p>
+
+
+  </article>
+  <div class="post-origin">
+    Originally published on <a href="https://dev.to/freerave/dotshare-383-safe-retries-a-saved-footer-and-three-fixes-that-came-from-your-comments-4o3p" target="_blank" rel="noopener noreferrer">dev.to</a>
+    · ❤ 0 · 💬 0
+    · <a href="https://dev.to/freerave/dotshare-383-safe-retries-a-saved-footer-and-three-fixes-that-came-from-your-comments-4o3p#comments" target="_blank" rel="noopener noreferrer">Join the discussion →</a>
+  </div>
+</main>
+<footer class="blog-foot"><a href="/">freerave.dev</a> · <a href="https://dev.to/freerave" target="_blank" rel="noopener noreferrer">dev.to/@freerave</a></footer>
+</body>
+</html>
