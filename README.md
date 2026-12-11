@@ -12,7 +12,7 @@
 
 ## About
 
-**dotUniverse** is the personal portfolio and tool ecosystem of [FreeRave (Kareem)](#find-me-on) — a collection of 20+ open-source developer tools spanning VS Code extensions, Telegram bots, CLI utilities, mobile apps, and web platforms.
+**dotUniverse** is the personal portfolio and tool ecosystem of [FreeRave (Kareem)](#find-me-on) — a collection of 20+ open-source developer tools spanning VS Code extensions, Linux apps, CLI utilities, mobile apps, and web platforms.
 
 Every tool is built to solve a real problem, licensed under MIT, and designed with a developer-first experience in mind.
 
@@ -33,14 +33,6 @@ Every tool is built to solve a real problem, licensed under MIT, and designed wi
 | [**DotSense**](https://github.com/kareem2099/dotsense) | AI-powered developer wellness — mood detection, burnout prevention & break reminders | v1.3.0 | 265+ |
 | [**DotConvert**](https://github.com/kareem2099/dotconvert) | Data converter — Base64, XML↔JSON, CSV↔JSON conversions | — | Coming to Marketplace |
 
-### Telegram Bots
-
-| Tool | Description |
-|------|-------------|
-| [**DotDownloader**](https://github.com/kareem2099/DotDownloader) | Multi-platform media downloader — Instagram, Facebook, TikTok, YouTube, Reddit, Pinterest, X & Spotify. Features referral system, payment gateway & admin panel. |
-| [**DotFormate**](https://github.com/kareem2099/DotFormate) | File format conversion bot — PDF, DOCX, PPTX, images & OCR with premium subscriptions. |
-| [**DotShare_Key**](https://github.com/kareem2099/DotShare_Key) | Secure OAuth toolkit — magic link authentication, data masking & session management. |
-
 ### CLI Tools
 
 | Tool | Description |
@@ -55,13 +47,14 @@ Every tool is built to solve a real problem, licensed under MIT, and designed wi
 |------|-------------|
 | [**DotReminder**](https://play.google.com/store/apps/details?id=com.FreeRave.remindme) | Android reminder app — time/location-based reminders, AI assistant (Gemini), biometric auth & 2FA. |
 | [**DOTShredzilla**](https://play.google.com/store/apps/details?id=com.FreeRave.shredzilla) | High-performance workout tracking — offline-first, crash-resistant, Firebase-synced. |
-| [**DotBurn**](https://github.com/kareem2099/DotBurn) | Write & burn ISOs to USB drives from your phone. Simple. Fast. Reliable. |
 
 ### Platforms
 
 | Tool | Description |
 |------|-------------|
 | [**DotSuite**](https://github.com/kareem2099/dotsuite) | Portfolio & distribution platform — Next.js 16, TypeScript, MongoDB, multi-language (EN/AR/FR/DE/RU), GitHub webhooks & product reviews. |
+
+> **Discontinued:** DotDownloader, DotFormate, DotShare_Key and DotBurn are no longer maintained. They were cancelled to focus on the remaining tools.
 
 ### Coming Soon
 
@@ -230,7 +223,7 @@ No build step, no dependencies, no frameworks. Just open and go.
 
 ## Collaboration
 
-Open for collaboration — CLI tools, VS Code extensions, Python, Kotlin, Telegram bots, mobile apps.
+Open for collaboration — CLI tools, VS Code extensions, Python, Kotlin, mobile apps.
 
 If you have a project idea that fits the vibe, let's talk. No pitches, no fluff. Just good dev work.
 

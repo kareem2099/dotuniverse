@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Link to the **git push nightmare** game (`game.html`) under the contact terminal and in the README; the page was live but not linked anywhere.
 
 ### Changed
+- **Discontinued DotDownloader, DotFormate, DotShare_Key and DotBurn** to focus on the remaining tools: removed from the tools grid and the README (with its Telegram Bots section), the README now notes they are no longer maintained, and the page description and collab section no longer mention Telegram bots.
 - **December 2026 Growth Challenge**: New targets ending December 31st (dev.to: 4,125 / 4,250, LinkedIn: 827 / 900, TikTok: 38 / 40, YouTube: 30 / 35, Medium: 8 / 10, Facebook: 14 / 19, Instagram: 7 / 10, X: 18 / 20, Bluesky: 33 / 35), with follower counts refreshed on the page and in the README. Banner, footer and README labels moved to December.
 - **dev.to Dashboard Metrics**: Reactions 109, comments 89, post views 20,772. The banner now shows November's actual growth (+10, +18, +2,675) instead of repeating the totals as "this month".
 - **❄ November standouts**: DotMorph, DotGhostBoard, DotScramble and DotShare get a frost style (icy border, glow and slow shimmer, off under reduced motion) and a "November standout" badge. Service worker cache bumped to `dotuniverse-v6` for the new styles.
