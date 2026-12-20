@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; media-src 'self' https:; frame-src https:; connect-src 'self';">
+<title>A clipboard manager that knows a password when it sees one: DotGhostBoard 2.1.5 and Android beta — FreeRave</title>
+<meta name="description" content="Copy a password on Linux and most clipboard managers save it in plain history, next to a URL and a...">
+<link rel="canonical" href="https://dev.to/freerave/a-clipboard-manager-that-knows-a-password-when-it-sees-one-dotghostboard-215-and-android-beta-1l6k">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://dev.to/freerave/a-clipboard-manager-that-knows-a-password-when-it-sees-one-dotghostboard-215-and-android-beta-1l6k">
+<meta property="og:title" content="A clipboard manager that knows a password when it sees one: DotGhostBoard 2.1.5 and Android beta — FreeRave">
+<meta property="og:description" content="Copy a password on Linux and most clipboard managers save it in plain history, next to a URL and a...">
+<meta property="og:image" content="https://media2.dev.to/dynamic/image/width=1200,height=627,fit=cover,gravity=auto/https%3A%2F%2Fdotsuite.dev%2Fproducts%2Fdotghostboard%2Flinux-history.webp">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#00e5ff">
+<link rel="icon" type="image/svg+xml" href="/assets/icon.svg">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/blog/blog.css">
+</head>
+<body>
+<nav class="blog-nav">
+  <a href="/" class="blog-brand"><span>Free</span>Rave</a>
+  <a href="/blog/">// blog</a>
+</nav>
+<main class="post">
+  <img class="post-cover" src="https://media2.dev.to/dynamic/image/width=1000,height=420,fit=cover,gravity=auto/https%3A%2F%2Fdotsuite.dev%2Fproducts%2Fdotghostboard%2Flinux-history.webp" alt="">
+  <h1 class="post-title">A clipboard manager that knows a password when it sees one: DotGhostBoard 2.1.5 and Android beta</h1>
+  <div class="post-meta">
+    <time datetime="2026-12-19T14:05:36Z">19 December 2026</time> · 4 min read
+    <div class="post-tags"><span class="post-tag">#linux</span><span class="post-tag">#android</span><span class="post-tag">#opensource</span><span class="post-tag">#security</span></div>
+  </div>
+  <article class="post-body">
+<p>Copy a password on Linux and most clipboard managers save it in plain history, next to a URL and a meeting note. Search for "pass" a week later and there it is.</p>
+
+<p><a href="https://dotsuite.dev/en/product/dotghostboard" target="_blank" rel="noopener noreferrer">DotGhostBoard</a> is a clipboard manager that treats secrets differently. It keeps everything you copy, tags it as it arrives, and moves passwords and API tokens into an encrypted Vault instead of history. There's no account and no cloud: everything stays on your machine unless you pair a device.</p>
+
+<p>This post covers what's new in version 2.1.5, and the new Android companion that just entered closed beta on Google Play.</p>
+
+<p><a href="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fqglpesvagrzl1wlzmvhm.jpg" class="article-body-image-wrapper"><img src="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fqglpesvagrzl1wlzmvhm.jpg" alt="DotGhostBoard on Linux and Android, side by side" loading="lazy" width="800" height="450"></a></p>
+
+<p><em>All screenshots use made-up data.</em></p>
+
+<h2>
+  <a name="what-dotghostboard-does" href="#what-dotghostboard-does">
+  </a>
+  What DotGhostBoard does
+</h2>
+
+<p><a href="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2F8czrvfg6huab2h21j8h7.webp" class="article-body-image-wrapper"><img src="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2F8czrvfg6huab2h21j8h7.webp" alt="DotGhostBoard clipboard history on Linux, with automatic tags" loading="lazy" width="800" height="500"></a></p>
+
+<ul>
+<li>
+<strong>History</strong> with search, pins, collections and automatic tags such as <code>#link</code>, <code>#code</code>, <code>#ip</code>, <code>#json</code> and <code>#path</code>.</li>
+<li>
+<strong>A secret detector</strong> that recognizes passwords, API keys and tokens, and keeps them out of plain history.</li>
+<li>
+<strong>The Vault</strong>: each secret is encrypted with AES-256-GCM, with keys derived from your password by Argon2id. Values stay masked until you reveal them, and copies are cleared from the clipboard afterwards.</li>
+<li>
+<strong>Session lock</strong> for the dashboard, while protected capture keeps working in the background.</li>
+</ul>
+
+<p><a href="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fsc0mt7a5a2ptbbpfy6a2.webp" class="article-body-image-wrapper"><img src="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fsc0mt7a5a2ptbbpfy6a2.webp" alt="The Vault on Linux, with masked values and categories" loading="lazy" width="800" height="378"></a></p>
+
+<p><a href="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fljebnwryhzwp9i561e9e.webp" class="article-body-image-wrapper"><img src="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fljebnwryhzwp9i561e9e.webp" alt="The locked dashboard on Linux" loading="lazy" width="420" height="290"></a></p>
+
+<h2>
+  <a name="new-in-215" href="#new-in-215">
+  </a>
+  New in 2.1.5
+</h2>
+
+<h3>
+  <a name="media-vault" href="#media-vault">
+  </a>
+  Media Vault
+</h3>
+
+<p>Press <code>Ctrl+Shift+M</code> for an encrypted library of copied images and local photos and videos, including HEIC/HEIF. It has folders, tags, favorites, zoom and playback. Storage is limited to 10 GiB by default, and media leaves history only after its encrypted copy has been verified. Backups are passphrase-encrypted <code>.dgm</code> files.</p>
+
+<h3>
+  <a name="2fa-backup-codes-and-token-reminders" href="#2fa-backup-codes-and-token-reminders">
+  </a>
+  2FA backup codes and token reminders
+</h3>
+
+<p>Import backup codes from a <code>.txt</code> export. You review what was detected before anything is saved.</p>
+
+<p>For tokens with an expiry date, the tray reminds you 24 hours before they expire, and when they do. <strong>Remind me on my phone</strong> shows a QR code that the Android app scans, so your phone reminds you too.</p>
+
+<h3>
+  <a name="copies-made-before-you-unlock" href="#copies-made-before-you-unlock">
+  </a>
+  Copies made before you unlock
+</h3>
+
+<p>When DotGhostBoard starts locked, it can't read the Vault, but you still copy things. Those copies are now sealed with an X25519 public key: the locked app can add to the queue but can't read it. After you unlock, they go through the secret detector like any other copy. The inbox holds at most 1,000 captures or 512 MiB, and anything beyond that is dropped with a visible message, never written in plaintext.</p>
+
+<h3>
+  <a name="a-smaller-attack-surface" href="#a-smaller-attack-surface">
+  </a>
+  A smaller attack surface
+</h3>
+
+<ul>
+<li>Changing or removing the master password is journaled. If the app stops halfway, the next launch finishes or rolls back the change before anything else runs.</li>
+<li>The token-protected local API (<code>/api/items</code>, <code>/api/stats</code>) now answers only requests from your own computer, because its token travels over plain HTTP. Request bodies are limited to 1 MiB, with a 10-second timeout.</li>
+<li>Synced text no longer appears in the status bar.</li>
+</ul>
+
+<h2>
+  <a name="dotghostboard-for-android-in-beta" href="#dotghostboard-for-android-in-beta">
+  </a>
+  DotGhostBoard for Android, in beta
+</h2>
+
+<p>The <a href="https://dotsuite.dev/en/product/dotghostboard-android" target="_blank" rel="noopener noreferrer">Android app</a> brings the same idea to your phone.</p>
+
+<p><a href="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fqxo088okeq21rf7hu3p7.png" class="article-body-image-wrapper"><img src="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fqxo088okeq21rf7hu3p7.png" alt="Android: clipboard history, a Vault item, and adding a secret" loading="lazy" width="800" height="574"></a></p>
+
+<ul>
+<li>
+<strong>Encrypted history</strong> (SQLCipher) with the same tags and secret detection as the Linux app.</li>
+<li>
+<strong>The Vault</strong>, with expiry dates, a password generator and the last three values of each secret.</li>
+<li>
+<strong>Locking</strong> with a master password of at least 12 characters, optional fingerprint, and a Recovery Kit you write down.</li>
+<li>
+<strong>English and Arabic</strong>, with a full right-to-left layout.</li>
+</ul>
+
+<p><a href="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fj1f6ss8sstkn2ig535im.png" class="article-body-image-wrapper"><img src="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fj1f6ss8sstkn2ig535im.png" alt="Android: Vault setup, security settings, and history in Arabic" loading="lazy" width="800" height="574"></a></p>
+
+<h3>
+  <a name="a-keyboard-that-keeps-secrets-out-of-the-clipboard" href="#a-keyboard-that-keeps-secrets-out-of-the-clipboard">
+  </a>
+  A keyboard that keeps secrets out of the clipboard
+</h3>
+
+<p>The optional keyboard has English and Arabic layouts, a developer page with Esc, Tab and arrow keys, and a strip of recent clips. It has no dictionary, no learning and no keystroke log.</p>
+
+<p><a href="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2F9gnqa919bfjved6avn3l.png" class="article-body-image-wrapper"><img src="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2F9gnqa919bfjved6avn3l.png" alt="The keyboard in English and Arabic" loading="lazy" width="800" height="312"></a></p>
+
+<p>Search the Vault from the keyboard and insert a secret straight into the field, without the clipboard. Matches for the current app come first. It can also offer to save a password you type, and nothing is saved without your answer.</p>
+
+<p><a href="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fhq1cn5c5rynbcvibiec8.png" class="article-body-image-wrapper"><img src="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fhq1cn5c5rynbcvibiec8.png" alt="Searching the Vault from the keyboard" loading="lazy" width="800" height="818"></a></p>
+
+<p>The <code>offline</code> build has <strong>no internet permission at all</strong>, checked on every build. It can't send anything anywhere.</p>
+
+<h3>
+  <a name="linux-and-android-together" href="#linux-and-android-together">
+  </a>
+  Linux and Android together
+</h3>
+
+<ul>
+<li>A <code>.vault</code> backup exported on one opens on the other: AES-256-GCM with Argon2id, the same format on both.</li>
+<li>Shared test vectors, generated from the Linux code, keep encryption, backups, secret detection and tags identical in both apps.</li>
+<li>Live sync between them is planned for a later release.</li>
+</ul>
+
+<h2>
+  <a name="try-it" href="#try-it">
+  </a>
+  Try it
+</h2>
+
+<p><strong>Linux:</strong> DEB, AppImage, Arch package and a portable tarball are on the <a href="https://github.com/kareem2099/DotGhostBoard/releases/tag/v2.1.5" target="_blank" rel="noopener noreferrer">v2.1.5 release</a>, each with an OpenPGP signature.<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight shell"><code>sudo apt install ./dotghostboard_2.1.5_amd64.deb
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<p>The binaries need GLIBC 2.43 or newer. On older distributions, run it from source.</p>
+
+<p><strong>Android:</strong> the beta is a closed test on Google Play. Want to try it? Send the Google account email you use on your phone to <a href="mailto:support@dotsuite.dev">support@dotsuite.dev</a>, and I'll add you to the test. Please don't post your email in the comments.</p>
+
+<p>Both apps are free and open source: <a href="https://github.com/kareem2099/DotGhostBoard" target="_blank" rel="noopener noreferrer">Linux</a> and <a href="https://github.com/kareem2099/DotGhostBoard-Android" target="_blank" rel="noopener noreferrer">Android</a>. Issues and feedback are welcome.</p>
+
+
+  </article>
+  <div class="post-origin">
+    Originally published on <a href="https://dev.to/freerave/a-clipboard-manager-that-knows-a-password-when-it-sees-one-dotghostboard-215-and-android-beta-1l6k" target="_blank" rel="noopener noreferrer">dev.to</a>
+    · ❤ 2 · 💬 7
+    · <a href="https://dev.to/freerave/a-clipboard-manager-that-knows-a-password-when-it-sees-one-dotghostboard-215-and-android-beta-1l6k#comments" target="_blank" rel="noopener noreferrer">Join the discussion →</a>
+  </div>
+</main>
+<footer class="blog-foot"><a href="/">freerave.dev</a> · <a href="https://dev.to/freerave" target="_blank" rel="noopener noreferrer">dev.to/@freerave</a></footer>
+</body>
+</html>
