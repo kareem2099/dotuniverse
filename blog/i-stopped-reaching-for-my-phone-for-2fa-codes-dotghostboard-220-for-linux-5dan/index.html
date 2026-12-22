@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; media-src 'self' https:; frame-src https:; connect-src 'self';">
+<title>I stopped reaching for my phone for 2FA codes: DotGhostBoard 2.2.0 for Linux — FreeRave</title>
+<meta name="description" content="Every time a site asks for a 2FA code, I put down the keyboard, find my phone, unlock it, open the...">
+<link rel="canonical" href="https://dev.to/freerave/i-stopped-reaching-for-my-phone-for-2fa-codes-dotghostboard-220-for-linux-5dan">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://dev.to/freerave/i-stopped-reaching-for-my-phone-for-2fa-codes-dotghostboard-220-for-linux-5dan">
+<meta property="og:title" content="I stopped reaching for my phone for 2FA codes: DotGhostBoard 2.2.0 for Linux — FreeRave">
+<meta property="og:description" content="Every time a site asks for a 2FA code, I put down the keyboard, find my phone, unlock it, open the...">
+<meta property="og:image" content="https://media2.dev.to/dynamic/image/width=1200,height=627,fit=cover,gravity=auto,format=auto/https%3A%2F%2Fi.ytimg.com%2Fvi%2FZwAdrFFvVOI%2Fmaxresdefault.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#00e5ff">
+<link rel="icon" type="image/svg+xml" href="/assets/icon.svg">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/blog/blog.css">
+</head>
+<body>
+<nav class="blog-nav">
+  <a href="/" class="blog-brand"><span>Free</span>Rave</a>
+  <a href="/blog/">// blog</a>
+</nav>
+<main class="post">
+  <img class="post-cover" src="https://media2.dev.to/dynamic/image/width=1000,height=500,fit=cover,gravity=auto,format=auto/https%3A%2F%2Fi.ytimg.com%2Fvi%2FZwAdrFFvVOI%2Fmaxresdefault.jpg" alt="">
+  <h1 class="post-title">I stopped reaching for my phone for 2FA codes: DotGhostBoard 2.2.0 for Linux</h1>
+  <div class="post-meta">
+    <time datetime="2026-12-21T22:46:41Z">21 December 2026</time> · 5 min read
+    <div class="post-tags"><span class="post-tag">#linux</span><span class="post-tag">#opensource</span><span class="post-tag">#security</span><span class="post-tag">#privacy</span></div>
+  </div>
+  <article class="post-body">
+<p>Every time a site asks for a 2FA code, I put down the keyboard, find my phone, unlock it, open the authenticator, scroll, and type six digits before the ring runs out. On a computer where I already keep my clipboard history and my passwords.</p>
+
+<p>So <a href="https://dotsuite.dev/en/product/dotghostboard" target="_blank" rel="noopener noreferrer">DotGhostBoard</a> 2.2.0 "Sentinel" adds a built-in 2FA authenticator to the Linux app. Here it is in 48 seconds:</p>
+
+<p>  <iframe src="https://www.youtube.com/embed/ZwAdrFFvVOI" width="710" height="399" style="width: 100%; height: auto; aspect-ratio: 16 / 9;" allowfullscreen loading="lazy">
+  </iframe>
+</p>
+
+<p><em>Every account and code in the video comes from a demo profile.</em></p>
+
+<h2>
+  <a name="clipboard-vault-amp-2fa" href="#clipboard-vault-amp-2fa">
+  </a>
+  Clipboard, Vault &amp; 2FA
+</h2>
+
+<p>DotGhostBoard started as a clipboard manager: it keeps everything you copy, tags it, and moves passwords and API tokens out of history into an encrypted Vault (AES-256-GCM, keys from your password with Argon2id). No account, no cloud.</p>
+
+<p>2FA accounts are now ordinary Vault items. They lock with the Vault, and they go into the same backups and exports. The new <strong>2FA</strong> tab shows each account's live code with a countdown ring. The ring turns red in the last 5 seconds, and the next code is shown early.</p>
+
+<p><a href="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2F5cswwki8898ekin7bcha.png" class="article-body-image-wrapper"><img src="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2F5cswwki8898ekin7bcha.png" alt="The 2FA tab in the DotGhostBoard Vault: live codes with countdown rings, and a note listing sites with a saved password but no 2FA" loading="lazy" width="608" height="1020"></a></p>
+
+<p>Click a code to copy it. That copy is treated differently from everything else you copy:</p>
+
+<ul>
+<li>it never enters clipboard history,</li>
+<li>it isn't sent to paired devices,</li>
+<li>it's cleared from the clipboard once the code stops being valid.</li>
+</ul>
+
+<h2>
+  <a name="adding-accounts" href="#adding-accounts">
+  </a>
+  Adding accounts
+</h2>
+
+<p>When a site shows a QR code for "an authenticator app", choose <strong>Scan QR on screen</strong>. The code is already on your screen, so you don't need a phone. On Wayland this goes through your desktop's screenshot tool, and the capture is wiped right after it's read.</p>
+
+<p><a href="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fhicl7f2zprcdssgxnygh.png" class="article-body-image-wrapper"><img src="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fhicl7f2zprcdssgxnygh.png" alt="The Add 2FA dialog: Scan QR on screen, Paste QR or link, Open image or export, Enter key manually" loading="lazy" width="760" height="440"></a></p>
+
+<p>You can also paste a QR image, an <code>otpauth://</code> link or a secret key, open a QR image file, or type the key by hand.</p>
+
+<p>Already using another app? DotGhostBoard imports:</p>
+
+<ul>
+<li>Google Authenticator "Transfer accounts" QR codes (several accounts per code)</li>
+<li>Aegis exports, plain or password-protected</li>
+<li>2FAS backups, plain or encrypted</li>
+<li>Bitwarden JSON exports</li>
+<li>Steam Desktop Authenticator <code>.maFile</code> files, for 5-character Steam Guard codes</li>
+<li>text files of <code>otpauth://</code> links</li>
+</ul>
+
+<p>Every source ends on a review list before anything is saved, and accounts already in the Vault are skipped. After a plain (unencrypted) import, it offers to delete the export file.</p>
+
+<p>It supports TOTP and HOTP, SHA-1/SHA-256/SHA-512, 6 to 10 digits and any period.</p>
+
+<h2>
+  <a name="a-code-from-any-app" href="#a-code-from-any-app">
+  </a>
+  A code from any app
+</h2>
+
+<p>You don't need to open the Vault. Press <code>Ctrl+Alt+Space</code> to open Spotlight, type part of the site's name, for example <code>git</code>, and press Enter. The GitHub code is on your clipboard. The tray menu has a <strong>2FA codes</strong> list too, and <strong>Pin to top</strong> keeps your most used accounts first everywhere.</p>
+
+<p><a href="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fh71aci8totczkl7jwse2.png" class="article-body-image-wrapper"><img src="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fh71aci8totczkl7jwse2.png" alt="Spotlight opened with Ctrl+Alt+Space: typing git shows the GitHub 2FA code first" loading="lazy" width="800" height="556"></a></p>
+
+<h2>
+  <a name="which-sites-still-need-2fa" href="#which-sites-still-need-2fa">
+  </a>
+  Which sites still need 2FA?
+</h2>
+
+<p>Because passwords and 2FA live in the same Vault, the 2FA tab can compare them:</p>
+
+<ul>
+<li>sites where you saved a password but never turned on 2FA,</li>
+<li>2FA accounts with no backup codes saved.</li>
+</ul>
+
+<p><a href="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fcnsaazmiuun2xccy1poe.png" class="article-body-image-wrapper"><img src="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fcnsaazmiuun2xccy1poe.png" alt="The 2FA coverage check: Netflix, Reddit and X have a saved password but no 2FA, and ten 2FA accounts have no backup codes" loading="lazy" width="640" height="1030"></a></p>
+
+<p>Each 2FA card also shows whether that site's password and backup codes are in the Vault. Sites are matched by name and saved URL, on your computer only.</p>
+
+<p>If you saved 2FA keys as plain secrets before this release, the 2FA tab finds them (an <code>otpauth://</code> link or a single Base32 key) and offers to turn them into live codes. The review shows each key's current code, so you can check it against the site first.</p>
+
+<h2>
+  <a name="when-codes-leave-the-app" href="#when-codes-leave-the-app">
+  </a>
+  When codes leave the app
+</h2>
+
+<p>Codes leave only when you ask:</p>
+
+<ul>
+<li>
+<strong>Export all</strong> writes every account to one file in Aegis's encrypted format (scrypt + AES-256-GCM), with its own password. Aegis on Android can read it, and so can DotGhostBoard.</li>
+<li>
+<strong>Move to phone</strong> shows one account as a QR code for a minute.</li>
+</ul>
+
+<p>Both ask for the Vault password again, even while the Vault is open. You aren't asked again for 2 minutes, and three wrong passwords lock the Vault.</p>
+
+<h2>
+  <a name="from-linux-to-android-without-a-network" href="#from-linux-to-android-without-a-network">
+  </a>
+  From Linux to Android without a network
+</h2>
+
+<p><a href="https://dotsuite.dev/en/product/dotghostboard-android" target="_blank" rel="noopener noreferrer">DotGhostBoard for Android</a> has a 2FA tab too, and the two apps can move accounts with no network at all:</p>
+
+<ol>
+<li>On Linux, <strong>2FA → ⋯ → Send to phone</strong> shows a 10-character transfer code, then a short run of QR codes.</li>
+<li>On Android, <strong>Scan QR</strong>, then type the transfer code.</li>
+</ol>
+
+<p>It works the other way as well: <strong>Send to computer</strong> on Android, and <strong>Receive from phone</strong> on Linux, which reads the QR codes with the webcam.</p>
+
+<p>The data in the QR codes is encrypted with the transfer code (scrypt + AES-256-GCM). The transfer code itself is never inside a QR code, and a transfer expires after 10 minutes. The format is documented in <a href="https://github.com/kareem2099/DotGhostBoard/blob/main/docs/mobile/qr-bridge.md" target="_blank" rel="noopener noreferrer"><code>docs/mobile/qr-bridge.md</code></a>.</p>
+
+<h2>
+  <a name="signed-updates" href="#signed-updates">
+  </a>
+  Signed updates
+</h2>
+
+<p>The in-app updater now downloads the release's <code>SHA256SUMS</code>, checks its OpenPGP signature with <code>gpgv</code> against the release key that ships with the app, and installs only a file with exactly that SHA-256. Anything unsigned, from anywhere else, or that doesn't match is refused.</p>
+
+<p>The release key's fingerprint is <code>0F04 6781 3146 DE68 272E  DC82 145D 3459 56DE 18D2</code>.</p>
+
+<p>Downloads that stall now continue from where they stopped instead of starting over.</p>
+
+<h2>
+  <a name="try-it" href="#try-it">
+  </a>
+  Try it
+</h2>
+
+<p><strong>Linux:</strong> DEB, AppImage, Arch package and a portable tarball are on the <a href="https://github.com/kareem2099/DotGhostBoard/releases/tag/v2.2.0" target="_blank" rel="noopener noreferrer">v2.2.0 release</a>, with signed checksums. They run on Ubuntu 22.04, Debian 12 and newer, Kali and Arch.<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight shell"><code>sudo apt install ./dotghostboard_2.2.0_amd64.deb
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<p>Already on 2.1.x? Use the in-app update.</p>
+
+<p><strong>Android:</strong> the app is in closed testing on Google Play, and there are spots open. Want in? Email the Google account you use on your phone to <a href="mailto:support@dotsuite.dev">support@dotsuite.dev</a> and I'll add you. Please don't post your email in the comments.</p>
+
+<p>Both apps are free and open source: <a href="https://github.com/kareem2099/DotGhostBoard" target="_blank" rel="noopener noreferrer">Linux</a> and <a href="https://github.com/kareem2099/DotGhostBoard-Android" target="_blank" rel="noopener noreferrer">Android</a>. Issues and feedback are welcome.</p>
+
+
+  </article>
+  <div class="post-origin">
+    Originally published on <a href="https://dev.to/freerave/i-stopped-reaching-for-my-phone-for-2fa-codes-dotghostboard-220-for-linux-5dan" target="_blank" rel="noopener noreferrer">dev.to</a>
+    · ❤ 0 · 💬 0
+    · <a href="https://dev.to/freerave/i-stopped-reaching-for-my-phone-for-2fa-codes-dotghostboard-220-for-linux-5dan#comments" target="_blank" rel="noopener noreferrer">Join the discussion →</a>
+  </div>
+</main>
+<footer class="blog-foot"><a href="/">freerave.dev</a> · <a href="https://dev.to/freerave" target="_blank" rel="noopener noreferrer">dev.to/@freerave</a></footer>
+</body>
+</html>
