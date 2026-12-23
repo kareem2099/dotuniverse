@@ -47,7 +47,7 @@
   Clipboard, Vault &amp; 2FA
 </h2>
 
-<p>DotGhostBoard started as a clipboard manager: it keeps everything you copy, tags it, and moves passwords and API tokens out of history into an encrypted Vault (AES-256-GCM, keys from your password with Argon2id). No account, no cloud.</p>
+<p>DotGhostBoard started as a clipboard manager: it keeps everything you copy, tags it, and moves passwords and API tokens out of history into an encrypted Vault (AES-256-GCM, with the key derived from your password using PBKDF2-SHA256 and 600,000 rounds). No account, no cloud.</p>
 
 <p>2FA accounts are now ordinary Vault items. They lock with the Vault, and they go into the same backups and exports. The new <strong>2FA</strong> tab shows each account's live code with a countdown ring. The ring turns red in the last 5 seconds, and the next code is shown early.</p>
 
