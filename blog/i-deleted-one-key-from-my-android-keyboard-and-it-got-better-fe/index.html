@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; media-src 'self' https:; frame-src https:; connect-src 'self';">
+<title>I deleted one key from my Android keyboard, and it got better — FreeRave</title>
+<meta name="description" content="I deleted one key from my Android keyboard, and it got better.  It was the globe key next to the...">
+<link rel="canonical" href="https://dev.to/freerave/i-deleted-one-key-from-my-android-keyboard-and-it-got-better-fe">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://dev.to/freerave/i-deleted-one-key-from-my-android-keyboard-and-it-got-better-fe">
+<meta property="og:title" content="I deleted one key from my Android keyboard, and it got better — FreeRave">
+<meta property="og:description" content="I deleted one key from my Android keyboard, and it got better.  It was the globe key next to the...">
+<meta property="og:image" content="https://media2.dev.to/dynamic/image/width=1200,height=627,fit=cover,gravity=auto,format=auto/https%3A%2F%2Fraw.githubusercontent.com%2Fkareem2099%2FDotGhostBoard-Android%2Fmain%2Fdocs%2Fassets%2Farticle-beta04-cover.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#00e5ff">
+<link rel="icon" type="image/svg+xml" href="/assets/icon.svg">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/blog/blog.css">
+</head>
+<body>
+<nav class="blog-nav">
+  <a href="/" class="blog-brand"><span>Free</span>Rave</a>
+  <a href="/blog/">// blog</a>
+</nav>
+<main class="post">
+  <img class="post-cover" src="https://media2.dev.to/dynamic/image/width=1000,height=420,fit=cover,gravity=auto,format=auto/https%3A%2F%2Fraw.githubusercontent.com%2Fkareem2099%2FDotGhostBoard-Android%2Fmain%2Fdocs%2Fassets%2Farticle-beta04-cover.png" alt="">
+  <h1 class="post-title">I deleted one key from my Android keyboard, and it got better</h1>
+  <div class="post-meta">
+    <time datetime="2026-12-24T08:26:32Z">24 December 2026</time> · 5 min read
+    <div class="post-tags"><span class="post-tag">#android</span><span class="post-tag">#kotlin</span><span class="post-tag">#privacy</span><span class="post-tag">#opensource</span></div>
+  </div>
+  <article class="post-body">
+<p>I deleted one key from my Android keyboard, and it got better.</p>
+
+<p>It was the globe key next to the spacebar, the one that switches to another keyboard. On a phone it sits exactly where your thumb lands when you reach for space, so every few sentences I'd tap it by mistake and get thrown out of my own keyboard. In DotGhostBoard 1.0.0-beta04 it's gone, the spacebar took its place, and you hold the spacebar when you actually want another keyboard.</p>
+
+<p>That's the small change. The bigger ones are a faster key grid, five keyboard languages, and, coming in the next update, an encrypted vault for images inside the keyboard.</p>
+
+<h2>
+  <a name="what-dotghostboard-is" href="#what-dotghostboard-is">
+  </a>
+  What DotGhostBoard is
+</h2>
+
+<p>DotGhostBoard for Android keeps your clipboard history, your passwords and tokens, and your 2FA codes in an encrypted store on your phone. There's no account and no server. The offline build doesn't have the network permission at all, so it can't send anything anywhere.</p>
+
+<p>It also comes with an optional privacy keyboard: it shows recent copies above the keys, fills secrets from the vault without going through the clipboard, and asks before saving a password you type. Nothing is saved without your answer.</p>
+
+<h2>
+  <a name="fast-typists-kept-losing-letters" href="#fast-typists-kept-losing-letters">
+  </a>
+  Fast typists kept losing letters
+</h2>
+
+<p>When you type fast, your thumb doesn't land in the middle of a key. It lands in the gap between two keys, or slides a little as it lifts, or comes down before the previous thumb has let go. A keyboard built from ordinary Android buttons loses all three: a tap in a gap hits nothing, a slide becomes a cancel, and a second finger waits for the first.</p>
+
+<p>So in beta03 the key grid stopped being a row of buttons and started handling every touch itself. A tap goes to the key under it, or to the closest key if it landed in a gap:<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight kotlin"><code><span class="k">fun</span> <span class="nf">nearest</span><span class="p">(</span><span class="n">keys</span><span class="p">:</span> <span class="kt">List</span><span class="o">&lt;</span><span class="nc">KeyRect</span><span class="o">&gt;</span><span class="p">,</span> <span class="n">x</span><span class="p">:</span> <span class="kt">Float</span><span class="p">,</span> <span class="n">y</span><span class="p">:</span> <span class="kt">Float</span><span class="p">)</span><span class="p">:</span> <span class="kt">Int</span> <span class="p">{</span>
+    <span class="kd">var</span> <span class="n">best</span> <span class="o">=</span> <span class="o">-</span><span class="mi">1</span>
+    <span class="kd">var</span> <span class="n">bestDistance</span> <span class="o">=</span> <span class="kt">Float</span><span class="p">.</span><span class="no">MAX_VALUE</span>
+    <span class="n">keys</span><span class="p">.</span><span class="n">forEachIndexed</span> <span class="p">{</span> <span class="n">index</span><span class="p">,</span> <span class="n">key</span> <span class="o">-&gt;</span>
+        <span class="kd">val</span> <span class="n">dx</span> <span class="o">=</span> <span class="nf">maxOf</span><span class="p">(</span><span class="n">key</span><span class="p">.</span><span class="n">left</span> <span class="o">-</span> <span class="n">x</span><span class="p">,</span> <span class="mi">0f</span><span class="p">,</span> <span class="n">x</span> <span class="o">-</span> <span class="n">key</span><span class="p">.</span><span class="n">right</span><span class="p">)</span>
+        <span class="kd">val</span> <span class="n">dy</span> <span class="o">=</span> <span class="nf">maxOf</span><span class="p">(</span><span class="n">key</span><span class="p">.</span><span class="n">top</span> <span class="o">-</span> <span class="n">y</span><span class="p">,</span> <span class="mi">0f</span><span class="p">,</span> <span class="n">y</span> <span class="o">-</span> <span class="n">key</span><span class="p">.</span><span class="n">bottom</span><span class="p">)</span>
+        <span class="kd">val</span> <span class="n">distance</span> <span class="o">=</span> <span class="n">dx</span> <span class="o">*</span> <span class="n">dx</span> <span class="o">+</span> <span class="n">dy</span> <span class="o">*</span> <span class="n">dy</span>
+        <span class="k">if</span> <span class="p">(</span><span class="n">distance</span> <span class="o">&lt;</span> <span class="n">bestDistance</span><span class="p">)</span> <span class="p">{</span>
+            <span class="n">best</span> <span class="o">=</span> <span class="n">index</span>
+            <span class="n">bestDistance</span> <span class="o">=</span> <span class="n">distance</span>
+        <span class="p">}</span>
+    <span class="p">}</span>
+    <span class="k">return</span> <span class="n">best</span>
+<span class="p">}</span>
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<p>The distance is zero inside a key and grows from its edges, so a tap in a gap goes to whichever key it's nearest to.</p>
+
+<p>Two more fixes on top:</p>
+
+<ul>
+<li>
+<strong>Rolling taps.</strong> A second finger can come down before the first lifts, and the letters are typed in the order they were pressed.</li>
+<li>
+<strong>No rebuilding on every key.</strong> The keyboard used to rebuild its row of copied items and re-apply its window flags after each key. That was the stutter. Now it only does it when something actually changed.</li>
+</ul>
+
+<p>There's still a preview bubble over the pressed letter, except in password fields, where showing it would defeat the point.</p>
+
+<h2>
+  <a name="five-languages-chosen-in-settings" href="#five-languages-chosen-in-settings">
+  </a>
+  Five languages, chosen in Settings
+</h2>
+
+<p>Until beta04 the keyboard had English and Arabic. Now it also has Russian (ЙЦУКЕН), French (AZERTY) and German (QWERTZ).</p>
+
+<p><a href="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fokqq3kuielb2ql7d05qr.png" class="article-body-image-wrapper"><img src="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fokqq3kuielb2ql7d05qr.png" alt="The English keyboard" loading="lazy" width="800" height="578"></a></p>
+
+<p><a href="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fsbbx2bty683w5ptmbmi1.png" class="article-body-image-wrapper"><img src="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fsbbx2bty683w5ptmbmi1.png" alt="The French AZERTY keyboard" loading="lazy" width="800" height="578"></a></p>
+
+<p><a href="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fx70ybcflou2y93iflf1b.png" class="article-body-image-wrapper"><img src="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fx70ybcflou2y93iflf1b.png" alt="The German QWERTZ keyboard" loading="lazy" width="800" height="578"></a></p>
+
+<p>Hold a letter for its accented forms: é è ê on E, ç on C, ß on S, ё on Е, ъ on Ь.</p>
+
+<p>You pick your languages in Settings. English and Arabic are on by default. The language key next to the spacebar shows the <em>next</em> language you'll get (EN, ع, RU, FR, DE), and it disappears if you only chose one. Each language is a single entry in one enum, which keeps the layouts, the spacebar label and the language key in step:<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight kotlin"><code><span class="k">enum</span> <span class="nf">class</span> <span class="nc">KeyboardLanguage</span><span class="p">(</span>
+    <span class="kd">val</span> <span class="n">code</span><span class="p">:</span> <span class="kt">String</span><span class="p">,</span>
+    <span class="kd">val</span> <span class="n">page</span><span class="p">:</span> <span class="nc">KeyboardPage</span><span class="p">,</span>
+    <span class="kd">val</span> <span class="n">spaceLabel</span><span class="p">:</span> <span class="kt">String</span><span class="p">,</span>
+    <span class="kd">val</span> <span class="n">keyLabel</span><span class="p">:</span> <span class="kt">String</span><span class="p">,</span>
+    <span class="kd">val</span> <span class="n">hasCase</span><span class="p">:</span> <span class="kt">Boolean</span><span class="p">,</span>
+<span class="p">)</span> <span class="p">{</span>
+    <span class="no">ENGLISH</span><span class="p">(</span><span class="s2">"en"</span><span class="p">,</span> <span class="nc">KeyboardPage</span><span class="p">.</span><span class="no">ENGLISH</span><span class="p">,</span> <span class="s2">"English"</span><span class="p">,</span> <span class="s2">"EN"</span><span class="p">,</span> <span class="n">hasCase</span> <span class="o">=</span> <span class="kc">true</span><span class="p">)</span><span class="p">,</span>
+    <span class="no">ARABIC</span><span class="p">(</span><span class="s2">"ar"</span><span class="p">,</span> <span class="nc">KeyboardPage</span><span class="p">.</span><span class="no">ARABIC</span><span class="p">,</span> <span class="s2">"عربي"</span><span class="p">,</span> <span class="s2">"ع"</span><span class="p">,</span> <span class="n">hasCase</span> <span class="o">=</span> <span class="kc">false</span><span class="p">)</span><span class="p">,</span>
+    <span class="no">RUSSIAN</span><span class="p">(</span><span class="s2">"ru"</span><span class="p">,</span> <span class="nc">KeyboardPage</span><span class="p">.</span><span class="no">RUSSIAN</span><span class="p">,</span> <span class="s2">"Русский"</span><span class="p">,</span> <span class="s2">"RU"</span><span class="p">,</span> <span class="n">hasCase</span> <span class="o">=</span> <span class="kc">true</span><span class="p">)</span><span class="p">,</span>
+    <span class="no">FRENCH</span><span class="p">(</span><span class="s2">"fr"</span><span class="p">,</span> <span class="nc">KeyboardPage</span><span class="p">.</span><span class="no">FRENCH</span><span class="p">,</span> <span class="s2">"Français"</span><span class="p">,</span> <span class="s2">"FR"</span><span class="p">,</span> <span class="n">hasCase</span> <span class="o">=</span> <span class="kc">true</span><span class="p">)</span><span class="p">,</span>
+    <span class="no">GERMAN</span><span class="p">(</span><span class="s2">"de"</span><span class="p">,</span> <span class="nc">KeyboardPage</span><span class="p">.</span><span class="no">GERMAN</span><span class="p">,</span> <span class="s2">"Deutsch"</span><span class="p">,</span> <span class="s2">"DE"</span><span class="p">,</span> <span class="n">hasCase</span> <span class="o">=</span> <span class="kc">true</span><span class="p">)</span><span class="p">,</span>
+<span class="p">}</span>
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<p>One more thing changed with it. The keyboard used to appear twice in Android's settings and in the keyboard menu, once for Arabic and once for English, because each language was an Android "subtype". Now it's listed once, and the keyboard switches languages itself.</p>
+
+<p>beta04 also fixes 2FA import from a file, which failed with "couldn't read the file" on Android 10, 11 and 12. The code called <code>InputStream.readNBytes</code>, which only exists from Android 13.</p>
+
+<h2>
+  <a name="coming-next-a-vault-for-images" href="#coming-next-a-vault-for-images">
+  </a>
+  Coming next: a vault for images
+</h2>
+
+<p>The next update adds saved images, the way Gboard keeps copied images, but encrypted.</p>
+
+<p><a href="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fybkpqy7zjm2d77549oi3.png" class="article-body-image-wrapper"><img src="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fybkpqy7zjm2d77549oi3.png" alt="The saved images panel in the keyboard" loading="lazy" width="800" height="578"></a></p>
+
+<p>Turn on "Save copied images" in Settings, and images you copy are kept for the keyboard's 🖼 Images panel. Tap one to send it into the app you're typing in. Hold one to pin or delete it. You can also add images from Android's photo picker, which needs no access to your photo library.</p>
+
+<p>How it's built:</p>
+
+<ul>
+<li>
+<strong>Encrypted, and saving works while locked.</strong> Each image and its thumbnail are sealed to a public key, the same way text copied while the app is locked is. So the keyboard can save an image without unlocking anything, but only an unlocked app can open it.</li>
+<li>
+<strong>Sent the way Android intends.</strong> Tapping an image decrypts it to a temporary file that only the receiving app is allowed to read, and hands it over with <code>commitContent</code>. If the app you're typing in doesn't accept images, it goes to the clipboard instead. The temporary copy is deleted after 10 minutes.</li>
+<li>
+<strong>Limits.</strong> The newest 50 images are kept (150 MB at most), plus any you pin. Images over 10 MB, copies an app marks as sensitive, and repeats of the same image aren't kept.</li>
+<li>
+<strong>Not in screenshots.</strong> The panel's window blocks screenshots and screen recording while it's open.</li>
+<li>
+<strong>Off by default.</strong> Nothing is saved until you turn it on.</li>
+</ul>
+
+<p>It's in testing on my phone now, and it'll ship in the next Google Play update.</p>
+
+<h2>
+  <a name="try-it" href="#try-it">
+  </a>
+  Try it
+</h2>
+
+<p>DotGhostBoard for Android is in closed testing on Google Play, and it's free. To join, use the beta section on the <a href="https://dotsuite.dev/en/product/dotghostboard-android#beta" target="_blank" rel="noopener noreferrer">product page</a>, and you'll get the next updates as they ship.</p>
+
+<p>On Linux there's <a href="https://dotsuite.dev/en/product/dotghostboard" target="_blank" rel="noopener noreferrer">DotGhostBoard for Linux</a>, and the two can share an encrypted <code>.vault</code> file. The Android source is on <a href="https://github.com/kareem2099/DotGhostBoard-Android" target="_blank" rel="noopener noreferrer">GitHub</a>, under Apache 2.0.</p>
+
+<p>If you type in another language and want it on the keyboard, tell me which one.</p>
+
+
+<hr>
+
+
+  </article>
+  <div class="post-origin">
+    Originally published on <a href="https://dev.to/freerave/i-deleted-one-key-from-my-android-keyboard-and-it-got-better-fe" target="_blank" rel="noopener noreferrer">dev.to</a>
+    · ❤ 0 · 💬 0
+    · <a href="https://dev.to/freerave/i-deleted-one-key-from-my-android-keyboard-and-it-got-better-fe#comments" target="_blank" rel="noopener noreferrer">Join the discussion →</a>
+  </div>
+</main>
+<footer class="blog-foot"><a href="/">freerave.dev</a> · <a href="https://dev.to/freerave" target="_blank" rel="noopener noreferrer">dev.to/@freerave</a></footer>
+</body>
+</html>
