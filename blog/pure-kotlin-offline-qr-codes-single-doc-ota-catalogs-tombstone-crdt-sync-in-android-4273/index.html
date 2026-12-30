@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; media-src 'self' https:; frame-src https:; connect-src 'self';">
+<title>Pure-Kotlin Offline QR Codes, Single-Doc OTA Catalogs &amp; Tombstone CRDT Sync in Android — FreeRave</title>
+<meta name="description" content="In DotShredzilla v2.0 (my open-source, offline-first Android workout tracker), I wanted to add two...">
+<link rel="canonical" href="https://dev.to/freerave/pure-kotlin-offline-qr-codes-single-doc-ota-catalogs-tombstone-crdt-sync-in-android-4273">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://dev.to/freerave/pure-kotlin-offline-qr-codes-single-doc-ota-catalogs-tombstone-crdt-sync-in-android-4273">
+<meta property="og:title" content="Pure-Kotlin Offline QR Codes, Single-Doc OTA Catalogs &amp; Tombstone CRDT Sync in Android — FreeRave">
+<meta property="og:description" content="In DotShredzilla v2.0 (my open-source, offline-first Android workout tracker), I wanted to add two...">
+<meta property="og:image" content="https://media2.dev.to/dynamic/image/width=1200,height=627,fit=cover,gravity=auto,format=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fkkwuucva5ojlhvcl5r45.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#00e5ff">
+<link rel="icon" type="image/svg+xml" href="/assets/icon.svg">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/blog/blog.css">
+</head>
+<body>
+<nav class="blog-nav">
+  <a href="/" class="blog-brand"><span>Free</span>Rave</a>
+  <a href="/blog/">// blog</a>
+</nav>
+<main class="post">
+  <img class="post-cover" src="https://media2.dev.to/dynamic/image/width=1000,height=420,fit=cover,gravity=auto,format=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fkkwuucva5ojlhvcl5r45.png" alt="">
+  <h1 class="post-title">Pure-Kotlin Offline QR Codes, Single-Doc OTA Catalogs &amp; Tombstone CRDT Sync in Android</h1>
+  <div class="post-meta">
+    <time datetime="2026-12-28T09:50:16Z">28 December 2026</time> · 5 min read
+    <div class="post-tags"><span class="post-tag">#android</span><span class="post-tag">#kotlin</span><span class="post-tag">#jetpackcompose</span><span class="post-tag">#firebase</span></div>
+  </div>
+  <article class="post-body">
+<p>In <strong>DotShredzilla v2.0</strong> (my open-source, offline-first Android workout tracker), I wanted to add two community features without bloating APK size, introducing subscriptions, or blowing up Firestore read bills:</p>
+
+<ol>
+<li>
+<strong>1-tap workout split sharing</strong> via offline QR codes and Android App Links that translate automatically across 5 languages.</li>
+<li>
+<strong>A live OTA community exercise catalog</strong> that pushes new lifts to every phone without a Play Store update.</li>
+</ol>
+
+<p>Here is the 50-second demo of everything running live on device, followed by the exact code, architecture trade-offs, and bugs we hit along the way.</p>
+
+<p>  <iframe src="https://www.youtube.com/embed/ui7SOmT5drg" width="710" height="399" style="width: 100%; height: auto; aspect-ratio: 16 / 9;" allowfullscreen loading="lazy">
+  </iframe>
+</p>
+
+
+<hr>
+
+<h2>
+  <a name="1-zerodependency-offline-qr-codes-in-pure-kotlin" href="#1-zerodependency-offline-qr-codes-in-pure-kotlin">
+  </a>
+  1. Zero-Dependency Offline QR Codes in Pure Kotlin
+</h2>
+
+<p>Most Android apps pull in ZXing (~500 KB+ of bytecode) just to draw a 29×29 black-and-white grid. Because our split URLs (<code>https://dotsuite.dev/split/QY2DDD</code>) are always under 40 UTF-8 bytes, we only need <strong>ISO/IEC 18004 Byte-mode QR Versions 1–6 (Error Correction Level M)</strong> — up to 106 bytes.</p>
+
+<p>Writing the encoder directly in Kotlin takes ~350 lines with zero third-party dependencies. The core is a precomputed GF(256) table (primitive polynomial <code>0x11D</code>) for Reed-Solomon error correction:<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight kotlin"><code><span class="c1">// Precomputed GF(256) log/exp tables with primitive polynomial 0x11D</span>
+<span class="k">private</span> <span class="kd">val</span> <span class="n">gfExp</span> <span class="o">=</span> <span class="nc">IntArray</span><span class="p">(</span><span class="mi">512</span><span class="p">)</span>
+<span class="k">private</span> <span class="kd">val</span> <span class="n">gfLog</span> <span class="o">=</span> <span class="nc">IntArray</span><span class="p">(</span><span class="mi">256</span><span class="p">)</span>
+
+<span class="n">init</span> <span class="p">{</span>
+    <span class="kd">var</span> <span class="n">x</span> <span class="o">=</span> <span class="mi">1</span>
+    <span class="k">for</span> <span class="p">(</span><span class="n">i</span> <span class="k">in</span> <span class="mi">0</span> <span class="n">until</span> <span class="mi">255</span><span class="p">)</span> <span class="p">{</span>
+        <span class="n">gfExp</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">x</span>
+        <span class="n">gfLog</span><span class="p">[</span><span class="n">x</span><span class="p">]</span> <span class="o">=</span> <span class="n">i</span>
+        <span class="n">x</span> <span class="o">=</span> <span class="n">x</span> <span class="n">shl</span> <span class="mi">1</span>
+        <span class="k">if</span> <span class="p">(</span><span class="n">x</span> <span class="o">&gt;=</span> <span class="mi">256</span><span class="p">)</span> <span class="n">x</span> <span class="o">=</span> <span class="n">x</span> <span class="ow">xor</span> <span class="mh">0x11D</span>
+    <span class="p">}</span>
+    <span class="k">for</span> <span class="p">(</span><span class="n">i</span> <span class="k">in</span> <span class="mi">255</span> <span class="n">until</span> <span class="mi">512</span><span class="p">)</span> <span class="n">gfExp</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">gfExp</span><span class="p">[</span><span class="n">i</span> <span class="o">-</span> <span class="mi">255</span><span class="p">]</span>
+<span class="p">}</span>
+
+<span class="k">private</span> <span class="k">fun</span> <span class="nf">gfMul</span><span class="p">(</span><span class="n">a</span><span class="p">:</span> <span class="kt">Int</span><span class="p">,</span> <span class="n">b</span><span class="p">:</span> <span class="kt">Int</span><span class="p">)</span><span class="p">:</span> <span class="kt">Int</span> <span class="o">=</span>
+    <span class="k">if</span> <span class="p">(</span><span class="n">a</span> <span class="o">==</span> <span class="mi">0</span> <span class="o">||</span> <span class="n">b</span> <span class="o">==</span> <span class="mi">0</span><span class="p">)</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">gfExp</span><span class="p">[</span><span class="n">gfLog</span><span class="p">[</span><span class="n">a</span><span class="p">]</span> <span class="o">+</span> <span class="n">gfLog</span><span class="p">[</span><span class="n">b</span><span class="p">]</span><span class="p">]</span>
+
+<span class="k">private</span> <span class="k">fun</span> <span class="nf">reedSolomonRemainder</span><span class="p">(</span><span class="n">data</span><span class="p">:</span> <span class="nc">IntArray</span><span class="p">,</span> <span class="n">ecLen</span><span class="p">:</span> <span class="kt">Int</span><span class="p">)</span><span class="p">:</span> <span class="nc">IntArray</span> <span class="p">{</span>
+    <span class="kd">val</span> <span class="n">divisor</span> <span class="o">=</span> <span class="nf">reedSolomonDivisor</span><span class="p">(</span><span class="n">ecLen</span><span class="p">)</span>
+    <span class="kd">val</span> <span class="n">rem</span> <span class="o">=</span> <span class="nc">IntArray</span><span class="p">(</span><span class="n">ecLen</span><span class="p">)</span>
+    <span class="k">for</span> <span class="p">(</span><span class="n">b</span> <span class="k">in</span> <span class="n">data</span><span class="p">)</span> <span class="p">{</span>
+        <span class="kd">val</span> <span class="n">factor</span> <span class="o">=</span> <span class="n">b</span> <span class="ow">xor</span> <span class="n">rem</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="nc">System</span><span class="p">.</span><span class="nf">arraycopy</span><span class="p">(</span><span class="n">rem</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">rem</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">ecLen</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
+        <span class="n">rem</span><span class="p">[</span><span class="n">ecLen</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="k">for</span> <span class="p">(</span><span class="n">i</span> <span class="k">in</span> <span class="mi">0</span> <span class="n">until</span> <span class="n">ecLen</span><span class="p">)</span> <span class="p">{</span>
+            <span class="n">rem</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">rem</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="ow">xor</span> <span class="nf">gfMul</span><span class="p">(</span><span class="n">divisor</span><span class="p">[</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span><span class="p">,</span> <span class="n">factor</span><span class="p">)</span>
+        <span class="p">}</span>
+    <span class="p">}</span>
+    <span class="k">return</span> <span class="n">rem</span>
+<span class="p">}</span>
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<p>Combined with Jetpack Compose <code>Canvas</code>, it renders a razor-sharp QR card in under 1 ms completely offline (verified by JVM unit tests checking finder patterns, separator rings, timing tracks, and dark module placement).</p>
+
+<p><a href="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Ffgv019a35886r8p8lrl3.png" class="article-body-image-wrapper"><img src="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Ffgv019a35886r8p8lrl3.png" alt="Share Your Split offline QR code and 6-letter code" loading="lazy" width="540" height="1055"></a></p>
+
+
+<hr>
+
+<h2>
+  <a name="2-crosslanguage-split-import-amp-privacy-by-schema" href="#2-crosslanguage-split-import-amp-privacy-by-schema">
+  </a>
+  2. Cross-Language Split Import &amp; Privacy by Schema
+</h2>
+
+<p>Every shared split generates an unambiguous <strong>6-character code</strong> (alphabet strips <code>0/O</code> and <code>1/I</code>) plus a verified <strong>Android App Link</strong> (<code>/.well-known/assetlinks.json</code>):</p>
+
+<ul>
+<li>
+<strong>Friend has the app:</strong> Tapping <code>https://dotsuite.dev/split/QY2DDD</code> opens the in-app <strong>Import Split</strong> sheet directly.</li>
+<li>
+<strong>Friend doesn't have the app:</strong> Next.js SSR renders a clean preview page by calling a public read-only Cloud Function that strips <code>creatorUid</code> before returning JSON.</li>
+</ul>
+
+<p>The cross-language trick is storing <strong>canonical exercise IDs</strong> (<code>bench_press</code>, <code>pendulum_squat</code>) instead of localized display text. An English lifter can share a Push Day with a friend using Arabic, German, French, or Russian — and every exercise imports translated automatically into the friend's language.</p>
+
+<p>And by schema (<code>sharedSplits/{code}</code>), <strong>zero logged weights, reps, or notes ever touch the shared document.</strong></p>
+
+<p><a href="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fcqvsiv8atnniseusb28t.png" class="article-body-image-wrapper"><img src="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fcqvsiv8atnniseusb28t.png" alt="Import Split cross-language preview in DotShredzilla" loading="lazy" width="640" height="794"></a></p>
+
+
+<hr>
+
+<h2>
+  <a name="3-singledocument-ota-catalog-and-a-real-firestore-transaction-trap" href="#3-singledocument-ota-catalog-and-a-real-firestore-transaction-trap">
+  </a>
+  3. Single-Document OTA Catalog (and a Real Firestore Transaction Trap)
+</h2>
+
+<p>Querying a collection of 200+ exercises on every cold start wastes reads. Instead, approved community exercises are merged into <strong>one single document</strong> (<code>catalog/community_exercises</code>), cached locally on the device and refreshed on demand when opening the <code>Community</code> tab.</p>
+
+<p>Each entry carries:</p>
+
+<ul>
+<li>
+<code>muscle</code> (wired directly into the Muscle Heatmap and training stats)</li>
+<li>
+<code>loadMode</code> (<code>weight</code>, <code>plates</code>, <code>bodyweight</code>, <code>per_side</code> — auto-preselected on the user's first logged set, then honoring their own history)</li>
+<li>5-language <code>names</code> map (<code>en</code>, <code>ar</code>, <code>de</code>, <code>fr</code>, <code>ru</code>)</li>
+<li>Public <code>addedBy</code> contributor credit</li>
+</ul>
+
+<p><a href="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2F4rnpvpziqv2zgdxd9m05.png" class="article-body-image-wrapper"><img src="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2F4rnpvpziqv2zgdxd9m05.png" alt="Live Community Exercise Catalog with contributor attribution" loading="lazy" width="540" height="1055"></a></p>
+
+<h3>
+  <a name="the-firestore-transaction-bug-we-hit-live" href="#the-firestore-transaction-bug-we-hit-live">
+  </a>
+  The Firestore Transaction Bug We Hit Live
+</h3>
+
+<p>When approving a submission, our Cloud Function needs to:</p>
+
+<ol>
+<li>Check <code>rewardedAt</code> on <code>exerciseSubmissions/{id}</code> (idempotency guard against double rewards)</li>
+<li>Merge the exercise into <code>catalog/community_exercises</code>
+</li>
+<li>Increment <code>approvedContributions</code>, stack <strong>+6 free Pro hours</strong> onto <code>proUntil</code>, and grab the user's <code>fcmToken</code> to send a localized push notification</li>
+</ol>
+
+<p>On our first live approval test, Firestore threw <code>HTTP 500</code>: <strong>Firestore transactions require ALL reads (<code>tx.get</code>) to execute before ANY write (<code>tx.set</code>).</strong> Writing to the catalog before reading <code>users/{uid}</code> fails atomically. The clean fix reads all three documents upfront:<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight javascript"><code><span class="k">await</span> <span class="n">db</span><span class="p">.</span><span class="nf">runTransaction</span><span class="p">(</span><span class="k">async</span> <span class="p">(</span><span class="n">tx</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="p">{</span>
+  <span class="c1">// Firestore requires ALL reads before ANY writes inside a transaction.</span>
+  <span class="kd">const</span> <span class="n">subSnap</span> <span class="o">=</span> <span class="k">await</span> <span class="n">tx</span><span class="p">.</span><span class="nf">get</span><span class="p">(</span><span class="n">subRef</span><span class="p">)</span><span class="p">;</span>
+  <span class="kd">const</span> <span class="n">liveData</span> <span class="o">=</span> <span class="n">subSnap</span><span class="p">.</span><span class="nf">data</span><span class="p">(</span><span class="p">)</span> <span class="o">||</span> <span class="p">{</span><span class="p">}</span><span class="p">;</span>
+  <span class="kd">const</span> <span class="n">catSnap</span> <span class="o">=</span> <span class="k">await</span> <span class="n">tx</span><span class="p">.</span><span class="nf">get</span><span class="p">(</span><span class="n">catalogRef</span><span class="p">)</span><span class="p">;</span>
+  <span class="kd">const</span> <span class="n">userSnap</span> <span class="o">=</span> <span class="n">userRef</span> <span class="o">?</span> <span class="k">await</span> <span class="n">tx</span><span class="p">.</span><span class="nf">get</span><span class="p">(</span><span class="n">userRef</span><span class="p">)</span> <span class="p">:</span> <span class="kc">null</span><span class="p">;</span>
+
+  <span class="kd">const</span> <span class="n">userData</span> <span class="o">=</span> <span class="n">userSnap</span> <span class="o">&amp;&amp;</span> <span class="n">userSnap</span><span class="p">.</span><span class="n">exists</span> <span class="o">?</span> <span class="p">(</span><span class="n">userSnap</span><span class="p">.</span><span class="nf">data</span><span class="p">(</span><span class="p">)</span> <span class="o">||</span> <span class="p">{</span><span class="p">}</span><span class="p">)</span> <span class="p">:</span> <span class="p">{</span><span class="p">}</span><span class="p">;</span>
+  <span class="kd">const</span> <span class="n">fallbackContributor</span> <span class="o">=</span> <span class="nf">sanitizeContributorName</span><span class="p">(</span><span class="n">userData</span><span class="p">.</span><span class="n">name</span> <span class="o">||</span> <span class="n">userData</span><span class="p">.</span><span class="n">displayName</span> <span class="o">||</span> <span class="s2">""</span><span class="p">)</span><span class="p">;</span>
+  <span class="kd">const</span> <span class="n">entry</span> <span class="o">=</span> <span class="nf">buildCatalogExerciseEntry</span><span class="p">(</span><span class="n">submissionData</span><span class="p">,</span> <span class="n">fallbackContributor</span><span class="p">)</span><span class="p">;</span>
+  <span class="k">if</span> <span class="p">(</span><span class="o">!</span><span class="n">entry</span><span class="p">)</span> <span class="k">return</span><span class="p">;</span>
+
+  <span class="kd">const</span> <span class="n">updatedList</span> <span class="o">=</span> <span class="nf">mergeCatalogExercises</span><span class="p">(</span><span class="n">catSnap</span><span class="p">.</span><span class="nf">data</span><span class="p">(</span><span class="p">)</span><span class="o">?</span><span class="p">.</span><span class="n">exercises</span> <span class="o">||</span> <span class="p">[</span><span class="p">]</span><span class="p">,</span> <span class="n">entry</span><span class="p">)</span><span class="p">;</span>
+  <span class="n">tx</span><span class="p">.</span><span class="nf">set</span><span class="p">(</span><span class="n">catalogRef</span><span class="p">,</span> <span class="p">{</span> <span class="n">exercises</span><span class="p">:</span> <span class="n">updatedList</span><span class="p">,</span> <span class="n">updatedAt</span><span class="p">:</span> <span class="nc">Timestamp</span><span class="p">.</span><span class="nf">now</span><span class="p">(</span><span class="p">)</span> <span class="p">}</span><span class="p">,</span> <span class="p">{</span> <span class="n">merge</span><span class="p">:</span> <span class="kc">true</span> <span class="p">}</span><span class="p">)</span><span class="p">;</span>
+
+  <span class="k">if</span> <span class="p">(</span><span class="o">!</span><span class="n">liveData</span><span class="p">.</span><span class="n">rewardedAt</span> <span class="o">&amp;&amp;</span> <span class="n">userRef</span> <span class="o">&amp;&amp;</span> <span class="n">userSnap</span><span class="o">?</span><span class="p">.</span><span class="n">exists</span><span class="p">)</span> <span class="p">{</span>
+    <span class="kd">const</span> <span class="n">nextUntil</span> <span class="o">=</span> <span class="nf">grantContributorProHours</span><span class="p">(</span><span class="n">userData</span><span class="p">.</span><span class="n">proUntil</span><span class="o">?</span><span class="p">.</span><span class="n">toMillis</span><span class="o">?</span><span class="p">.</span><span class="p">(</span><span class="p">)</span> <span class="o">??</span> <span class="mi">0</span><span class="p">,</span> <span class="nb">Date</span><span class="p">.</span><span class="nf">now</span><span class="p">(</span><span class="p">)</span><span class="p">)</span><span class="p">;</span>
+    <span class="n">tx</span><span class="p">.</span><span class="nf">set</span><span class="p">(</span><span class="n">userRef</span><span class="p">,</span> <span class="p">{</span>
+      <span class="n">approvedContributions</span><span class="p">:</span> <span class="nc">FieldValue</span><span class="p">.</span><span class="nf">increment</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="p">,</span>
+      <span class="n">proUntil</span><span class="p">:</span> <span class="nc">Timestamp</span><span class="p">.</span><span class="nf">fromMillis</span><span class="p">(</span><span class="n">nextUntil</span><span class="p">)</span><span class="p">,</span>
+    <span class="p">}</span><span class="p">,</span> <span class="p">{</span> <span class="n">merge</span><span class="p">:</span> <span class="kc">true</span> <span class="p">}</span><span class="p">)</span><span class="p">;</span>
+    <span class="n">tx</span><span class="p">.</span><span class="nf">set</span><span class="p">(</span><span class="n">subRef</span><span class="p">,</span> <span class="p">{</span> <span class="n">rewardedAt</span><span class="p">:</span> <span class="nc">Timestamp</span><span class="p">.</span><span class="nf">now</span><span class="p">(</span><span class="p">)</span><span class="p">,</span> <span class="n">publishedId</span><span class="p">:</span> <span class="n">entry</span><span class="p">.</span><span class="n">id</span> <span class="p">}</span><span class="p">,</span> <span class="p">{</span> <span class="n">merge</span><span class="p">:</span> <span class="kc">true</span> <span class="p">}</span><span class="p">)</span><span class="p">;</span>
+    <span class="n">rewarded</span> <span class="o">=</span> <span class="kc">true</span><span class="p">;</span>
+  <span class="p">}</span>
+<span class="p">}</span><span class="p">)</span><span class="p">;</span>
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<p>After the transaction commits, if <code>rewarded &amp;&amp; fcmToken</code>, the function fires a localized FCM push (<code>"Exercise approved! 🎉"</code>) that deep-links directly to <code>Exercises → Community</code>.</p>
+
+
+<hr>
+
+<h2>
+  <a name="4-fixing-multidevice-sync-with-perdose-tombstones" href="#4-fixing-multidevice-sync-with-perdose-tombstones">
+  </a>
+  4. Fixing Multi-Device Sync with Per-Dose Tombstones
+</h2>
+
+<p>Previously, our supplements planner synced with last-write-wins (LWW). If a user logged morning creatine on Phone A and evening magnesium on Phone B, the later sync silently dropped the other phone's entry.</p>
+
+<p>In v2.0, we switched to a <strong>per-dose CRDT merge</strong> using <code>deletedDoses</code> and <code>deletedItems</code> tombstones:<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight kotlin"><code><span class="c1">// Per-dose entry merge: keep the newest entry per dose unless a newer undo tombstone exists.</span>
+<span class="kd">val</span> <span class="n">entriesByDose</span> <span class="o">=</span> <span class="nc">LinkedHashMap</span><span class="o">&lt;</span><span class="kt">String</span><span class="p">,</span> <span class="nc">Entry</span><span class="o">&gt;</span><span class="p">(</span><span class="p">)</span>
+<span class="p">(</span><span class="n">primary</span><span class="p">.</span><span class="n">entries</span> <span class="o">+</span> <span class="n">secondary</span><span class="p">.</span><span class="n">entries</span><span class="p">)</span><span class="p">.</span><span class="n">forEach</span> <span class="p">{</span> <span class="n">entry</span> <span class="o">-&gt;</span>
+    <span class="kd">val</span> <span class="n">key</span> <span class="o">=</span> <span class="n">entry</span><span class="p">.</span><span class="n">dose</span><span class="p">.</span><span class="n">key</span>
+    <span class="kd">val</span> <span class="n">deletedAt</span> <span class="o">=</span> <span class="n">mergedDeletedDoses</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
+    <span class="k">if</span> <span class="p">(</span><span class="n">deletedAt</span> <span class="o">!=</span> <span class="k">null</span> <span class="o">&amp;&amp;</span> <span class="n">deletedAt</span> <span class="o">&gt;=</span> <span class="n">entry</span><span class="p">.</span><span class="n">at</span><span class="p">)</span> <span class="k">return</span>@<span class="n">forEach</span>
+    <span class="kd">val</span> <span class="n">existing</span> <span class="o">=</span> <span class="n">entriesByDose</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
+    <span class="k">if</span> <span class="p">(</span><span class="n">existing</span> <span class="o">==</span> <span class="k">null</span> <span class="o">||</span> <span class="n">entry</span><span class="p">.</span><span class="n">at</span> <span class="o">&gt;</span> <span class="n">existing</span><span class="p">.</span><span class="n">at</span><span class="p">)</span> <span class="p">{</span>
+        <span class="n">entriesByDose</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">entry</span>
+    <span class="p">}</span>
+<span class="p">}</span>
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<p>Now taking a dose on Phone A and undoing a different dose on Phone B converges cleanly on both devices without resurrecting undone entries.</p>
+
+
+<hr>
+
+<h2>
+  <a name="open-source-amp-next-up" href="#open-source-amp-next-up">
+  </a>
+  Open Source &amp; Next Up
+</h2>
+
+<p>Everything above is backed by <strong>148 Android JVM unit tests</strong> (including automated 5-language string parity) and <strong>26 Cloud Functions tests</strong>.</p>
+
+<ul>
+<li>
+<strong>Google Play (Free, no subscriptions):</strong> <a href="https://play.google.com/store/apps/details?id=com.FreeRave.shredzilla" target="_blank" rel="noopener noreferrer">https://play.google.com/store/apps/details?id=com.FreeRave.shredzilla</a>
+</li>
+<li>
+<strong>GitHub Source &amp; Release Notes:</strong> <a href="https://github.com/kareem2099/Shredzilla/releases/tag/v2.0.1" target="_blank" rel="noopener noreferrer">https://github.com/kareem2099/Shredzilla/releases/tag/v2.0.1</a>
+</li>
+</ul>
+
+<p>Next in <strong>v2.1.0</strong>: opt-in <code>@handle</code> profiles, in-gym QR friend invites, Smart Gym Nudges, and an <strong>Anti-Ego Live Buddy Mode</strong> (train live with a friend while keeping raw weights private by default). Happy to answer any questions on the Kotlin QR encoder, Firestore rules, or Compose architecture below!</p>
+
+
+  </article>
+  <div class="post-origin">
+    Originally published on <a href="https://dev.to/freerave/pure-kotlin-offline-qr-codes-single-doc-ota-catalogs-tombstone-crdt-sync-in-android-4273" target="_blank" rel="noopener noreferrer">dev.to</a>
+    · ❤ 0 · 💬 0
+    · <a href="https://dev.to/freerave/pure-kotlin-offline-qr-codes-single-doc-ota-catalogs-tombstone-crdt-sync-in-android-4273#comments" target="_blank" rel="noopener noreferrer">Join the discussion →</a>
+  </div>
+</main>
+<footer class="blog-foot"><a href="/">freerave.dev</a> · <a href="https://dev.to/freerave" target="_blank" rel="noopener noreferrer">dev.to/@freerave</a></footer>
+</body>
+</html>
