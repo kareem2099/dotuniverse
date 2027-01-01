@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; media-src 'self' https:; frame-src https:; connect-src 'self';">
+<title>DotShare 3.9.0: upload to YouTube from VS Code, the terminal or an AI agent — FreeRave</title>
+<meta name="description" content="DotShare publishes posts from VS Code, the terminal or an AI agent, and shows you exactly what will...">
+<link rel="canonical" href="https://dev.to/freerave/dotshare-390-upload-to-youtube-from-vs-code-the-terminal-or-an-ai-agent-3phj">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://dev.to/freerave/dotshare-390-upload-to-youtube-from-vs-code-the-terminal-or-an-ai-agent-3phj">
+<meta property="og:title" content="DotShare 3.9.0: upload to YouTube from VS Code, the terminal or an AI agent — FreeRave">
+<meta property="og:description" content="DotShare publishes posts from VS Code, the terminal or an AI agent, and shows you exactly what will...">
+<meta property="og:image" content="https://media2.dev.to/dynamic/image/width=1200,height=627,fit=cover,gravity=auto,format=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2F6w2lja2km1e5mn6zghw0.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#00e5ff">
+<link rel="icon" type="image/svg+xml" href="/assets/icon.svg">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/blog/blog.css">
+</head>
+<body>
+<nav class="blog-nav">
+  <a href="/" class="blog-brand"><span>Free</span>Rave</a>
+  <a href="/blog/">// blog</a>
+</nav>
+<main class="post">
+  <img class="post-cover" src="https://media2.dev.to/dynamic/image/width=1000,height=420,fit=cover,gravity=auto,format=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2F6w2lja2km1e5mn6zghw0.png" alt="">
+  <h1 class="post-title">DotShare 3.9.0: upload to YouTube from VS Code, the terminal or an AI agent</h1>
+  <div class="post-meta">
+    <time datetime="2026-12-30T14:27:09Z">30 December 2026</time> · 6 min read
+    <div class="post-tags"><span class="post-tag">#youtube</span><span class="post-tag">#vscode</span><span class="post-tag">#opensource</span><span class="post-tag">#typescript</span></div>
+  </div>
+  <article class="post-body">
+<p>DotShare publishes posts from VS Code, the terminal or an AI agent, and shows you exactly what will go out before it does. Version <strong>3.9.0</strong> (with <strong><code>dotshare-cli</code> 3.3.0</strong>) adds YouTube.</p>
+
+<p><strong>In short:</strong></p>
+
+<ul>
+<li>🎬 Pick a video, check the preview, and it goes straight from your computer to your channel, up to 2 GB.</li>
+<li>🔁 If the connection drops, the upload continues. You don't end up with the same video twice.</li>
+<li>📱 You know before the upload whether YouTube will make it a Short.</li>
+<li>🔒 Videos are private unless you choose otherwise, and DotShare asks Google only for permission to upload.</li>
+<li>⚠️ The catch: Google is still reviewing DotShare, so for now you create your own free Google client once.</li>
+</ul>
+
+<p>The rest of this post is how each of these works, with the code.</p>
+
+<h2>
+  <a name="what-you-can-do" href="#what-you-can-do">
+  </a>
+  What you can do
+</h2>
+
+<ul>
+<li>
+<strong>In VS Code:</strong> open the YouTube card, choose a video, fill in the title, tags and who can watch, and click Share. You see the progress and can cancel.</li>
+</ul>
+
+<p><a href="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2F14bwwoe9p9vzwoex0aed.png" class="article-body-image-wrapper"><img src="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2F14bwwoe9p9vzwoex0aed.png" alt="The YouTube composer in VS Code says the file will be a regular video, then asks for the title, tags, who can watch, thumbnail and playlist" loading="lazy" width="800" height="438"></a></p>
+
+<ul>
+<li>
+<strong>With an AI agent:</strong> "Upload demo.mp4 to my YouTube channel as unlisted." The agent shows you the preview and is told to upload only after you approve.</li>
+<li>
+<strong>In the terminal:</strong>
+</li>
+</ul>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight json"><code><span class="p">{</span>
+  <span class="nl">"requestId"</span><span class="p">:</span> <span class="s2">"demo-video-1"</span><span class="p">,</span>
+  <span class="nl">"accountIds"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"my-channel"</span><span class="p">]</span><span class="p">,</span>
+  <span class="nl">"text"</span><span class="p">:</span> <span class="s2">"What the video shows."</span><span class="p">,</span>
+  <span class="nl">"media"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"/absolute/path/demo.mp4"</span><span class="p">]</span><span class="p">,</span>
+  <span class="nl">"video"</span><span class="p">:</span> <span class="p">{</span>
+    <span class="nl">"title"</span><span class="p">:</span> <span class="s2">"DotShare in 60 seconds"</span><span class="p">,</span>
+    <span class="nl">"privacy"</span><span class="p">:</span> <span class="s2">"unlisted"</span><span class="p">,</span>
+    <span class="nl">"madeForKids"</span><span class="p">:</span> <span class="kc">false</span><span class="p">,</span>
+    <span class="nl">"thumbnail"</span><span class="p">:</span> <span class="s2">"/absolute/path/cover.png"</span><span class="p">,</span>
+    <span class="nl">"newPlaylist"</span><span class="p">:</span> <span class="s2">"Product demos"</span>
+  <span class="p">}</span>
+<span class="p">}</span>
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+
+
+<div class="highlight js-code-highlight">
+<pre class="highlight shell"><code><span class="kd">export</span> <span class="nv">DOTSHARE_MEDIA_ROOTS</span><span class="o">=</span>/absolute/path   <span class="c"># folders DotShare may upload from</span>
+dotshare-agent publish --input video.json
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<p>YouTube's API makes a video public if you don't say who can watch. DotShare always says: <strong>private</strong>, unless you choose otherwise.</p>
+
+<h2>
+  <a name="a-dropped-connection-shouldnt-mean-two-videos" href="#a-dropped-connection-shouldnt-mean-two-videos">
+  </a>
+  A dropped connection shouldn't mean two videos
+</h2>
+
+<p>The worst way to handle a failed upload is to start again. If the first one did reach YouTube, you now have the same video twice.</p>
+
+<p><a href="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fl6wp6jyxgb1ssbvfjb5v.png" class="article-body-image-wrapper"><img src="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fl6wp6jyxgb1ssbvfjb5v.png" alt="When the connection drops, DotShare asks Google how much it has and continues from there. Before the last part no video exists; on the last part, check YouTube Studio first" loading="lazy" width="800" height="450"></a></p>
+
+<p>Google's resumable uploads make a better answer possible. The file goes up in parts, and the video only exists once Google has the last byte. So when a part fails, DotShare doesn't guess. It asks Google what it already has, and continues from there (shortened from the real code):<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight typescript"><code><span class="k">try</span> <span class="p">{</span>
+    <span class="n">response</span> <span class="o">=</span> <span class="k">await</span> <span class="nf">send</span><span class="p">(</span><span class="n">chunk</span><span class="p">,</span> <span class="sb">`bytes ${offset}-${offset + chunk.length - 1}/${total}`</span><span class="p">)</span><span class="p">;</span>
+<span class="p">}</span> <span class="k">catch</span> <span class="p">(</span><span class="n">error</span><span class="p">)</span> <span class="p">{</span>
+    <span class="k">for</span> <span class="p">(</span><span class="p">;</span><span class="p">;</span><span class="p">)</span> <span class="p">{</span>
+        <span class="c1">// Without the last part Google has no complete video.</span>
+        <span class="k">if</span> <span class="p">(</span><span class="o">++</span><span class="n">failures</span> <span class="o">&gt;</span> <span class="no">RETRIES</span><span class="p">)</span> <span class="k">throw</span> <span class="n">last</span> <span class="o">?</span> <span class="n">error</span> <span class="p">:</span> <span class="nf">markNotSent</span><span class="p">(</span><span class="n">error</span><span class="p">)</span><span class="p">;</span>
+        <span class="k">await</span> <span class="nf">wait</span><span class="p">(</span><span class="mi">2</span> <span class="o">**</span> <span class="n">failures</span> <span class="o">*</span> <span class="mi">1000</span><span class="p">)</span><span class="p">;</span>
+        <span class="c1">// An empty request that asks: how much do you have?</span>
+        <span class="k">try</span> <span class="p">{</span> <span class="n">response</span> <span class="o">=</span> <span class="k">await</span> <span class="nf">send</span><span class="p">(</span><span class="kc">undefined</span><span class="p">,</span> <span class="sb">`bytes */${total}`</span><span class="p">)</span><span class="p">;</span> <span class="k">break</span><span class="p">;</span> <span class="p">}</span> <span class="k">catch</span> <span class="p">{</span> <span class="cm">/* Ask again. */</span> <span class="p">}</span>
+    <span class="p">}</span>
+<span class="p">}</span>
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<p>The interesting line is <code>last ? error : markNotSent(error)</code>. If the connection dies for good before the last part, no video exists, and DotShare says that nothing was uploaded and lets you try again. If it dies <em>on</em> the last part, nobody can be sure. That is reported as "needs review": look in YouTube Studio first. DotShare won't resend it for you.</p>
+
+<p>The thumbnail and the playlist come after the upload. If one of them fails, the video is still there, so you get a warning about what's missing instead of a "failed" that invites you to upload again.</p>
+
+<h2>
+  <a name="short-or-regular-video-the-file-decides" href="#short-or-regular-video-the-file-decides">
+  </a>
+  Short or regular video? The file decides
+</h2>
+
+<p>YouTube has no "make this a Short" setting. <a href="https://support.google.com/youtube/answer/15424877" target="_blank" rel="noopener noreferrer">It decides from the file</a>: vertical or square and up to three minutes becomes a Short, anything else is a regular video.</p>
+
+<p><a href="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fw0qlp4owt5n2gw85cm1s.png" class="article-body-image-wrapper"><img src="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2Fw0qlp4owt5n2gw85cm1s.png" alt="A vertical or square video of up to 3 minutes becomes a Short. A horizontal one is a regular video at any length" loading="lazy" width="800" height="450"></a></p>
+
+<p>You'd rather know that before the upload than after it. DotShare reads the size and length from the MP4 or MOV file itself, with no ffmpeg to install, and the preview tells you:</p>
+
+<blockquote>
+<p>YouTube will show it as a regular video (1920x1200, 2:57).</p>
+</blockquote>
+
+<p>If that isn't what you wanted, the VS Code composer says what to change. WebM files are the exception: DotShare can't read their size, and says so instead of guessing.</p>
+
+<h2>
+  <a name="two-permissions-and-the-second-one-is-optional" href="#two-permissions-and-the-second-one-is-optional">
+  </a>
+  Two permissions, and the second one is optional
+</h2>
+
+<p><a href="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2F9ysomyeksjlem6zrx8vk.png" class="article-body-image-wrapper"><img src="https://media2.dev.to/dynamic/image/width=800%2Cheight=%2Cfit=scale-down%2Cgravity=auto%2Cformat=auto/https%3A%2F%2Fdev-to-uploads.s3.us-east-2.amazonaws.com%2Fuploads%2Farticles%2F9ysomyeksjlem6zrx8vk.png" alt="Upload permission is asked for when you connect; Manage your YouTube account only if you turn playlists on. The video and sign-in go from your computer to Google" loading="lazy" width="800" height="450"></a></p>
+
+<p>Connecting asks Google for one permission, <code>youtube.upload</code>. It covers uploading a video and setting its thumbnail.</p>
+
+<p>Playlists need the much broader "Manage your YouTube account", because Google has no narrower permission that can create a playlist and add a video to it. So DotShare doesn't ask for it up front. It asks only if you click <strong>Allow playlists</strong>, and uses it only to list your playlists, create one when you ask, add the video you upload, and see when a Short is ready for its thumbnail.</p>
+
+<p>Asking for less has a price. YouTube can drop a Short's thumbnail that arrives before the video is processed, and without that second permission DotShare can't see when that's done. It waits a minute, sets the thumbnail, and asks you to check it in YouTube Studio. I think that's the right trade.</p>
+
+<p>The sign-in happens in your browser and is kept on your computer. The video and the sign-in go to Google, never through my servers.</p>
+
+<h2>
+  <a name="5000-characters-that-are-really-5000-bytes" href="#5000-characters-that-are-really-5000-bytes">
+  </a>
+  5,000 characters that are really 5,000 bytes
+</h2>
+
+<p>YouTube's description limit is counted in bytes. In English that's the same number. In Arabic each letter takes two bytes, so the real limit is about 2,500 letters, and an emoji takes four or more.</p>
+
+<p>A counter that shows characters tells an Arabic speaker everything is fine until YouTube refuses the video. DotShare's counter shows bytes for YouTube descriptions, the way YouTube counts them.</p>
+
+<h2>
+  <a name="saying-when-ai-was-used" href="#saying-when-ai-was-used">
+  </a>
+  Saying when AI was used
+</h2>
+
+<p>Every post now has one question: <strong>was AI used?</strong> X, YouTube and Dev.to have their own AI labels, so DotShare turns on the platform's label where it fits. LinkedIn, Bluesky, Mastodon, Telegram and Discord have none, so a short line goes at the end of the post. Nothing is added unless you choose it.</p>
+
+<p>You can also make a YouTube thumbnail with AI, using your own Gemini, OpenAI or OpenRouter key. You see it before you share, and with OpenRouter you see what it cost.</p>
+
+<h2>
+  <a name="the-catch-google-hasnt-verified-dotshare-yet" href="#the-catch-google-hasnt-verified-dotshare-yet">
+  </a>
+  The catch: Google hasn't verified DotShare yet
+</h2>
+
+<p>An app that asks for YouTube permissions has to be reviewed by Google. DotShare's review started on December 30, and Google says it can take up to 4 to 6 weeks.</p>
+
+<p>Until it's done, you create your own free Google client once, in <a href="https://github.com/kareem2099/DotShare/blob/master/docs/YOUTUBE.md#create-your-own-google-client" target="_blank" rel="noopener noreferrer">about five steps</a>, and give DotShare the file:<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight shell"><code>dotshare-agent accounts connect my-channel --platform youtube --google-client client.json
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<p>Google will warn you that the app isn't verified. In this case the app is your own project. After the review, the plan is a single <strong>Connect with Google</strong> button.</p>
+
+<p>The review needs a video showing every permission in use. I uploaded that one to YouTube with DotShare.</p>
+
+<h2>
+  <a name="also-new-since-383" href="#also-new-since-383">
+  </a>
+  Also new since 3.8.3
+</h2>
+
+<p>If you last read about DotShare in the 3.8.3 post:</p>
+
+<ul>
+<li>
+<strong>Videos on Bluesky</strong>, and videos on LinkedIn that show up as videos.</li>
+<li>
+<strong>Failure alerts</strong> for scheduled posts, with the reason and what to do.</li>
+<li>
+<strong>A key is checked before it replaces the one that works</strong> when you sync an account for scheduling.</li>
+<li>
+<strong>The Publishing Library works with Claude Code, Cursor and Antigravity</strong>, not only Codex.</li>
+</ul>
+
+<h2>
+  <a name="what-it-cant-do-yet" href="#what-it-cant-do-yet">
+  </a>
+  What it can't do yet
+</h2>
+
+<ul>
+<li>Schedule a YouTube video, edit one after the upload, or read its stats.</li>
+<li>Upload more than 100 videos a day. That's Google's limit for each project.</li>
+</ul>
+
+<p>The test suite has 602 passing tests, including uploads that drop halfway, with YouTube's answers simulated. My real uploads so far have been short videos. If you send something close to 2 GB, I'd like to hear how it went.</p>
+
+<h2>
+  <a name="try-it" href="#try-it">
+  </a>
+  Try it
+</h2>
+
+<p>DotShare is free and open source: <a href="https://marketplace.visualstudio.com/items?itemName=freerave.dotshare" target="_blank" rel="noopener noreferrer">VS Code Marketplace</a>, <a href="https://open-vsx.org/extension/freerave/dotshare" target="_blank" rel="noopener noreferrer">Open VSX</a>, <a href="https://www.npmjs.com/package/dotshare-cli" target="_blank" rel="noopener noreferrer">npm</a> and <a href="https://github.com/kareem2099/DotShare" target="_blank" rel="noopener noreferrer">GitHub</a>.<br>
+</p>
+
+<div class="highlight js-code-highlight">
+<pre class="highlight shell"><code>npm install -g dotshare-cli
+dotshare-agent setup --client claude   <span class="c"># or codex, cursor, antigravity</span>
+</code></pre>
+<div class="highlight__panel js-actions-panel">
+<div class="highlight__panel-action js-fullscreen-code-action">
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-on"><title>Enter fullscreen mode</title>
+    <path d="M16 3h6v6h-2V5h-4V3zM2 3h6v2H4v4H2V3zm18 16v-4h2v6h-6v-2h4zM4 19h4v2H2v-6h2v4z"></path>
+</svg>
+
+    <svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewbox="0 0 24 24" class="highlight-action crayons-icon highlight-action--fullscreen-off"><title>Exit fullscreen mode</title>
+    <path d="M18 7h4v2h-6V3h2v4zM8 9H2V7h4V3h2v6zm10 8v4h-2v-6h6v2h-4zM8 15v6H6v-4H2v-2h6z"></path>
+</svg>
+
+</div>
+</div>
+</div>
+
+
+
+<p>The <a href="https://github.com/kareem2099/DotShare/blob/master/docs/YOUTUBE.md" target="_blank" rel="noopener noreferrer">YouTube guide</a> covers connecting, limits and what to do when something goes wrong.</p>
+
+<p>What would you want next: scheduling YouTube videos, or another platform?</p>
+
+
+  </article>
+  <div class="post-origin">
+    Originally published on <a href="https://dev.to/freerave/dotshare-390-upload-to-youtube-from-vs-code-the-terminal-or-an-ai-agent-3phj" target="_blank" rel="noopener noreferrer">dev.to</a>
+    · ❤ 0 · 💬 0
+    · <a href="https://dev.to/freerave/dotshare-390-upload-to-youtube-from-vs-code-the-terminal-or-an-ai-agent-3phj#comments" target="_blank" rel="noopener noreferrer">Join the discussion →</a>
+  </div>
+</main>
+<footer class="blog-foot"><a href="/">freerave.dev</a> · <a href="https://dev.to/freerave" target="_blank" rel="noopener noreferrer">dev.to/@freerave</a></footer>
+</body>
+</html>
